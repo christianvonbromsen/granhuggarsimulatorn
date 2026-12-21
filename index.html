@@ -213,7 +213,8 @@ const TH = { gran: 4.6, stor: 6.6, guld: 5.4, is: 6 };
 const MIXES = [[.85, 1, 1], [.45, .90, 1], [.15, .65, 1], [0, .30, .60]];
 const SAVE = 'granhugg-sim-v1';
 const initial = { money: 0, axe: 0, sled: 0, boots: 0, grow: 0, zone: 0, felled: 0, earned: 0, clock: 8, day: 1, deliveries: 0, wins: 0, goldLoaded: 0, iceLoaded: 0 };
-const G = { ...initial, dog: 0, trap: 0, stash: [], harvester: 0 };
+const TRAILER_CAPACITY = 30;
+const G = { ...initial, dog: 0, trap: 0, stash: [], harvester: 0, timber: [] };
 let load = [];
 function restoreLoad(items) {
   return Array.isArray(items) ? items.filter(t => typeof t === 'string' && Object.hasOwn(PRICE, t)).slice(0, SLEDS[G.sled].v) : [];
@@ -221,6 +222,7 @@ function restoreLoad(items) {
 try {
   const { load: items, ...progress } = JSON.parse(localStorage.getItem(SAVE) || '{}');
   Object.assign(G, progress);
+  G.timber = Array.isArray(G.timber) ? G.timber.filter(t=>typeof t==='string' && Object.hasOwn(PRICE,t)).slice(0,TRAILER_CAPACITY) : [];
   G.stash = Array.isArray(G.stash) ? G.stash.filter(t => typeof t === 'string' && Object.hasOwn(PRICE,t)) : [];
   load = restoreLoad(items);
 } catch (e) {}
@@ -715,6 +717,68 @@ const quad = (() => {
   g.add(rider,bars);scene.add(g);
   return {g,rider,bars,wheels};
 })();
+const TRACTOR_HOME = {x:16,z:15,h:Math.PI};
+const TRACTOR = {...TRACTOR_HOME,v:0,steer:0,travel:0};
+const HITCH=1.95, DRAWBAR=3.65;
+const trailer = {x:16,z:15+HITCH+DRAWBAR,h:Math.PI,travel:0};
+const tractor = (() => {
+  const g=new T.Group(), cart=new T.Group(), wheels=[];
+  const blue=mat('#1766d3'), navy=mat('#123777'), steel=mat('#313943'), rim=mat('#dfebef');
+  const rubber=mat('#111820'), glass=mat('#68b8d7',{transparent:true,opacity:.32,depthWrite:false});
+  const light=mat('#fffbe5',{emissive:'#ffe4a0'}), red=mat('#f02921',{emissive:'#971608'});
+  const panel=(parent,m,w,h,d,x,y,z)=>parent.add(mesh(box(w,h,d),m,x,y,z));
+  function wheel(parent,side,z,r,width,front=false){
+    const axle=new T.Group(), spin=new T.Group();
+    axle.position.set(side*(parent===cart?1.13:1),r,z);
+    parent.add(axle);axle.add(spin);
+    for (const [radius,depth,m] of [[r*.95,width,rubber],[r*.57,width+.02,rim],[r*.28,width+.05,navy]]){
+      const disk=mesh(cyl(radius,radius,depth,18),m);
+      disk.rotation.z=Math.PI/2;spin.add(disk);
+    }
+    const tread=new T.InstancedMesh(box(width,.11*r,.18*r),steel,18);
+    const part=new T.Object3D();
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9;
+      part.position.set(0,.95*r*Math.cos(a),.95*r*Math.sin(a));
+      part.rotation.set(a,.25*side,0);part.updateMatrix();tread.setMatrixAt(i,part.matrix);
+    }
+    spin.add(tread);wheels.push({axle,spin,r,front,towed:parent===cart});
+  }
+  panel(g,steel,1.42,.51,3.8,0,.81,.04);
+  panel(g,blue,1.32,.93,1.95,0,1.39,1.01);
+  panel(g,navy,1.34,.16,2,0,1.13,1.01);
+  panel(g,steel,1.12,.68,.05,0,1.43,2);
+  for(let i=-4;i<=4;i++) panel(g,rim,.032,.5,.04,i*.11,1.42,2.04);
+  panel(g,steel,1.78,.21,.34,0,.78,2.05);
+  panel(g,blue,1.65,.55,1.82,0,1.27,-.78);
+  panel(g,glass,1.61,1.46,1.74,0,2.27,-.78);
+  panel(g,rim,1.95,.19,2.06,0,3.07,-.78);
+  panel(g,steel,.76,.93,.22,0,1.95,-1.29);
+  panel(g,steel,.1,1.3,.1,-.58,2.26,.78);
+  g.add(mesh(cyl(.13,.13,.24,10),mat('#ff961c',{emissive:'#d95000'}),.67,3.28,-1.36));
+  const driver=PL.head.clone();driver.position.set(0,2.48,-.68);
+  const coat=PL.torso.clone();coat.position.set(0,1.93,-.7);g.add(driver,coat);
+  for(const s of [-1,1]){
+    wheel(g,s,-.99,.91,.53);wheel(g,s,1.38,.6,.4,true);
+    panel(g,blue,.64,.12,1.79,s,1.92,-.99);
+    panel(g,light,.33,.2,.08,s*.43,1.7,2.06);
+    panel(g,red,.26,.14,.08,s,1.9,-1.91);
+    for(const z of [-1.62,.06])panel(g,navy,.1,1.56,.1,s*.79,2.29,z);
+    for(const z of [-.61,.61])wheel(cart,s,z,.57,.35);
+    for(const z of [-1.88,0,1.88])panel(cart,blue,.1,2.18,.13,s*1.11,2.12,z);
+    panel(cart,red,.32,.14,.08,s*.89,1,-2.16);
+  }
+  panel(cart,steel,.23,.22,DRAWBAR,0,.73,DRAWBAR/2);
+  panel(cart,navy,2.28,.22,4.27,0,1,0);
+  panel(cart,mat('#ad793d'),2.19,.1,4.16,0,1.16,0);
+  const logGeo=cyl(.159,.166,4.05,10);logGeo.rotateX(Math.PI/2);
+  const logs=new T.InstancedMesh(logGeo,[mat('#74401e'),mat('#efc689'),mat('#dfb477')],TRAILER_CAPACITY);
+  const slot=new T.Matrix4();
+  for(let i=0;i<TRAILER_CAPACITY;i++)logs.setMatrixAt(i,slot.makeTranslation((i%6-2.5)*.345,1.38+Math.floor(i/6)*.33,0));
+  logs.castShadow=true;logs.frustumCulled=false;cart.add(logs);
+  scene.add(g,cart);
+  return {g,cart,driver,coat,logs,wheels};
+})();
 const towsSled = v => v===SKI || v===ATV;
 let vehicle = null;
 const RIG_HOME = { x: 6, z: 15, h: Math.PI };
@@ -977,9 +1041,10 @@ function parkedDistance(v, x, z) {
   const across = dx*Math.cos(v.h) - dz*Math.sin(v.h);
   return Math.hypot(across, Math.max(0, Math.abs(along)-half)) - (v===ATV ? .86 : v===SKI ? .6 : 1.15);
 }
-const fleet = () => G.harvester ? [SKI,ATV,CAR,RIG] : [SKI,ATV,CAR];
+const fleet = () => G.harvester ? [SKI,ATV,CAR,TRACTOR,RIG] : [SKI,ATV,CAR,TRACTOR];
 function tryMove(o, dx, dz, r) { // slides along obstacles; returns true when something was in the way
   const others = o === P ? [] : fleet().filter(v=>v!==o);
+  if(o!==P && o!==TRACTOR) others.push(trailer);
   const stuck = solid(o.x, o.z, r);
   const ok = (x, z) => walkable(x, z) && (stuck || !solid(x, z, r)) &&
     others.every(v=>parkedDistance(v,x,z)>=Math.min(r,parkedDistance(v,o.x,o.z)));
@@ -1078,15 +1143,26 @@ function chop() {
   save(); updHud();
 }
 function refreshLoad() {
+  tractor.logs.count=G.timber.length;
   stackLoad(sledLoad, 3, 1.5, .55);
   stackLoad(car.bed, 5, 2.2, .25);
   if (G.harvester) stackLoad(rig.bed,5,2,.19);
 }
 
+const cargo = () => vehicle===TRACTOR ? G.timber : load;
+const capacity = () => vehicle===TRACTOR ? TRAILER_CAPACITY : SLEDS[G.sled].v;
+function fillTrailer() {
+  const count=Math.min(load.length,TRAILER_CAPACITY-G.timber.length);
+  if (!count) return;
+  G.timber.push(...load.splice(0,count));
+  say('Till timmersläpet: +'+count,'#ffde87');
+  snd('door');save();updHud();refreshLoad();
+}
 function sell(mult, at) {
-  if (at === TOWN && load.length === SLEDS[G.sled].v) advanceQuest('deliveries');
-  const sum = load.reduce((a, t) => a + PRICE[t], 0) * mult;
-  G.money += sum; G.earned += sum; load = [];
+  const items=cargo();
+  if (at === TOWN && items.length === capacity()) advanceQuest('deliveries');
+  const sum = items.reduce((a, t) => a + PRICE[t], 0) * mult;
+  G.money += sum; G.earned += sum; items.length=0;
   float(V(at.x, 4.6, at.z), '+' + kr(sum) + (mult > 1 ? ' (dubbelt!)' : ''), '#f2c14e');
   burst(V(at.x, 2, at.z), 30, 'coin', 1.4, 5);
   snd('coin'); save(); updHud(); refreshLoad(); renderShop();
@@ -1120,6 +1196,7 @@ function toggleVehicle() {
     vehicle = nearbyVehicle();
     if (!vehicle) { say('Gå närmare ett fordon'); return; }
     const {x,z,h} = vehicle;
+    if (vehicle===TRACTOR) fillTrailer();
     Object.assign(P, {x,z,h,moving:false,sx:x-Math.sin(h)*3,sz:z-Math.cos(h)*3});
     cam.lastDrag = -10; cam.yaw = h + Math.PI; cam.pitch = Math.max(cam.pitch, .3);
     snd('engine');
@@ -1128,6 +1205,7 @@ function toggleVehicle() {
   rig.bed.visible = vehicle===RIG;
   car.bed.visible = vehicle === CAR;
   car.beam.intensity = vehicle === CAR ? 1.6 : 0;
+  updHud();
   snd('door');
 }
 
@@ -1318,8 +1396,9 @@ function hitNisse(force) {
 // ================= HUD and shop =================
 function updHud() {
   hud('m', kr(G.money));
-  hud('l', load.length + '/' + SLEDS[G.sled].v);
-  $('l').classList.toggle('full', load.length >= SLEDS[G.sled].v);
+  $('l').firstChild.nodeValue=vehicle===TRACTOR ? 'Timmersläp' : 'Släde';
+  hud('l', cargo().length + '/' + capacity());
+  $('l').classList.toggle('full', cargo().length >= capacity());
   hud('a', AXES[G.axe].n);
   hud('f', G.felled.toLocaleString('sv-SE'));
 }
@@ -1368,7 +1447,9 @@ $('reset').addEventListener('click', () => {
   const b = $('reset');
   if (!resetArm) { resetArm = setTimeout(() => { resetArm = 0; b.classList.remove('sure'); b.textContent = 'Börja om från början'; }, 4000); b.classList.add('sure'); b.textContent = 'Säker? Klicka igen'; return; }
   clearTimeout(resetArm); resetArm = 0; b.classList.remove('sure'); b.textContent = 'Börja om från början';
-  Object.assign(G, initial, { dog:0, trap:0, stash:[], harvester:0 }); load = []; markTrail();
+  Object.assign(G, initial, { dog:0, trap:0, stash:[], harvester:0, timber:[] }); load = []; markTrail();
+  Object.assign(TRACTOR,TRACTOR_HOME,{v:0,steer:0,travel:0});
+  Object.assign(trailer,{x:TRACTOR.x,z:TRACTOR.z+HITCH+DRAWBAR,h:TRACTOR.h,travel:0});
   Object.assign(RIG,RIG_HOME,{v:0,steer:0,auto:true,job:null,spin:0});
   spots.forEach(s => { removeTree(s); s.stump = 0; newTree(s, true); });
   Object.assign(N, { state: 'away', t: EVERY }); NI.g.visible = false;
@@ -1480,12 +1561,14 @@ function update(dt, time) {
     }
   });
   if (st === 'play') {
-    if (vehicle === RIG) driveHarvester(dt);
+    if (vehicle === TRACTOR) driveTractor(dt);
+    else if (vehicle === RIG) driveHarvester(dt);
     else if (towsSled(vehicle)) driveTowVehicle(vehicle,dt);
     else if (vehicle === CAR) driveCar(dt);
     else walk(dt);
-    if (load.length && Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < 3.4) sell(1, MARKET);
-    if (load.length && Math.hypot(P.x - TOWN.x, P.z - TOWN.z) < (vehicle ? 6 : 3.4)) sell(2, TOWN);
+    if (!vehicle && load.length && parkedDistance(trailer,P.x,P.z)<1.15) fillTrailer();
+    if (cargo().length && Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < 3.4) sell(1, MARKET);
+    if (cargo().length && Math.hypot(P.x - TOWN.x, P.z - TOWN.z) < (vehicle ? 6 : 3.4)) sell(2, TOWN);
     const atDoor = !vehicle && Math.hypot(P.x - DOOR.x, P.z - DOOR.z) < 1.3;
     if (atDoor && !P.atDoor) openShop();
     P.atDoor = atDoor;
@@ -1656,6 +1739,53 @@ function driveTowVehicle(v,dt) {
   if (N.state === 'here' && Math.abs(v.v)>5 && Math.hypot(N.x-v.x,N.z-v.z)<1.55) hitNisse(true);
 }
 
+function driveTractor(dt) {
+  const [mx,my]=input(), v=TRACTOR, weight=G.timber.length/TRAILER_CAPACITY;
+  const rate=my*v.v<0 ? 12 : my ? 6-2*weight : 7;
+  v.v+=clamp(my*(my>0 ? 12 : 4)-v.v,-rate*dt,rate*dt);
+  v.steer=lerp(v.steer,-mx,Math.min(1,dt*5));
+  if (!v.v) return;
+  const x=v.x,z=v.z,h=v.h;
+  v.h+=Math.tan(v.steer*.51)*v.v*dt/(2.4+.22*Math.abs(v.v));
+  tryMove(v,Math.sin(v.h)*v.v*dt,Math.cos(v.h)*v.v*dt,1.3);
+  const moved=Math.hypot(v.x-x,v.z-z);
+  // Project the axle onto the fixed drawbar circle around the new hitch.
+  const hx=v.x-Math.sin(v.h)*HITCH,hz=v.z-Math.cos(v.h)*HITCH;
+  const delta=Math.atan2(hx-trailer.x,hz-trailer.z)-v.h;
+  const th=v.h+clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.13,1.13);
+  const fx=Math.sin(th),fz=Math.cos(th),tx=hx-fx*DRAWBAR,tz=hz-fz*DRAWBAR;
+  const obstacles=fleet().filter(other=>other!==v);
+  const blocked=[-1.35,0,1.35].some(offset=>{
+    const px=tx+fx*offset,pz=tz+fz*offset;
+    // Let the trailer pull clear if a tree grew through it while parked.
+    const oldX=trailer.x+Math.sin(trailer.h)*offset, oldZ=trailer.z+Math.cos(trailer.h)*offset;
+    return !walkable(px,pz) || (solid(px,pz,1.12) && !solid(oldX,oldZ,1.12)) ||
+      obstacles.some(other=>parkedDistance(other,px,pz)<Math.min(1.12,parkedDistance(other,oldX,oldZ)));
+  });
+  if (blocked || moved<.01*Math.abs(v.v*dt)) {
+    Object.assign(v,{x,z,h,v:0});
+    return;
+  }
+  trailer.travel+=(tx-trailer.x)*fx+(tz-trailer.z)*fz;
+  Object.assign(trailer,{x:tx,z:tz,h:th});
+  v.travel+=Math.sign(v.v)*moved;
+  P.x=v.x;P.z=v.z;P.h=v.h;
+  stepAcc+=moved;
+  if(stepAcc>.55){
+    stepAcc=0;
+    for(const side of [-1,1]) print(tx+side*fz*1.1,tz-side*fx*1.1,th,1.7);
+  }
+  if(N.state==='here' && Math.abs(v.v)>5 && Math.hypot(N.x-v.x,N.z-v.z)<2.1)hitNisse(true);
+}
+function animateTractor(){
+  tractor.g.position.set(TRACTOR.x,0,TRACTOR.z);tractor.g.rotation.y=TRACTOR.h;
+  tractor.cart.position.set(trailer.x,0,trailer.z);tractor.cart.rotation.y=trailer.h;
+  tractor.driver.visible=tractor.coat.visible=vehicle===TRACTOR && !cam.fp;
+  for(const w of tractor.wheels){
+    if(w.front)w.axle.rotation.y=TRACTOR.steer*.51;
+    w.spin.rotation.x=(w.towed?trailer.travel:TRACTOR.travel)/w.r;
+  }
+}
 function driveCar(dt) {
   const [mx, my] = input();
   const acc = my > 0 ? (CAR.v < 0 ? 18 : 11) : my < 0 ? (CAR.v > 0 ? -18 : -9) : 0;
@@ -1681,6 +1811,7 @@ function driveCar(dt) {
 
 // ================= drawing =================
 function animate(time) {
+  animateTractor();
   PL.g.position.set(P.x, P.moving ? Math.abs(Math.cos(P.ph)) * .05 : 0, P.z); PL.g.rotation.y = P.h;
   const a = P.moving ? Math.sin(P.ph) * .7 : 0;
   PL.legL.rotation.x = a; PL.legR.rotation.x = -a; PL.armL.rotation.x = -a * .7;
@@ -1728,7 +1859,8 @@ function animate(time) {
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (cam.fp) { // first person: eyes in the lumberjack's head, or in the driver's seat
     const lp = .38 - cam.pitch, dir = V(-Math.sin(cam.yaw) * Math.cos(lp), Math.sin(lp), -Math.cos(cam.yaw) * Math.cos(lp));
-    if (vehicle === RIG) camera.position.set(P.x+Math.sin(P.h)*1.44,2.62,P.z+Math.cos(P.h)*1.44);
+    if (vehicle===TRACTOR) camera.position.set(P.x-Math.sin(P.h)*.6,2.59,P.z-Math.cos(P.h)*.6);
+    else if (vehicle === RIG) camera.position.set(P.x+Math.sin(P.h)*1.44,2.62,P.z+Math.cos(P.h)*1.44);
     else if (towsSled(vehicle)) camera.position.set(P.x - Math.sin(P.h)*.23,vehicle===ATV ? 1.94 : 1.78,P.z - Math.cos(P.h)*.23);
     else if (vehicle === CAR) { const o = V(-.4, 1.74, .38).applyAxisAngle(V(0, 1, 0), CAR.h); camera.position.set(CAR.x + o.x, o.y, CAR.z + o.z); }
     else camera.position.set(P.x, 1.7 + (P.moving ? Math.abs(Math.cos(P.ph)) * .06 : 0), P.z);
@@ -1737,8 +1869,9 @@ function animate(time) {
     const u = 1 - P.swing, sw = P.swing > 0 ? (u < .3 ? lerp(0, .9, u / .3) : u < .55 ? lerp(.9, -1.3, (u - .3) / .25) : lerp(-1.3, 0, (u - .55) / .45)) : 0;
     fpAxe.rotation.x = sw; fpAxe.position.y = -.42 + (P.moving ? Math.sin(P.ph * 2) * .02 : 0);
   } else {
-    const dist = vehicle ? Math.max(cam.dist, vehicle===RIG ? 14 : towsSled(vehicle) ? 8 : 11) : cam.dist;
+    const dist = vehicle ? Math.max(cam.dist, vehicle===TRACTOR ? 16 : vehicle===RIG ? 14 : towsSled(vehicle) ? 8 : 11) : cam.dist;
     const tgt = V(P.x, vehicle===RIG ? 2 : vehicle ? 1.6 : 1.4, P.z);
+    if(vehicle===TRACTOR) tgt.lerp(V(trailer.x,1.6,trailer.z),.38);
     camera.position.set(tgt.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist, tgt.y + Math.sin(cam.pitch) * dist, tgt.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist);
     if (shake > 0) camera.position.add(V(rnd(-1, 1) * shake * .4, rnd(-1, 1) * shake * .3, 0));
     camera.lookAt(tgt);
@@ -1788,8 +1921,10 @@ function overlays(dt) {
   if (hb) { if (!bar.firstChild) bar.appendChild(document.createElement('i')); const f = trim ? le.thp / le.tmax : le.hp / le.max; bar.firstChild.style.width = f * 100 + '%'; bar.firstChild.style.background = f > .4 ? '#7ed957' : '#ff6b5e'; }
   const ly = play && !vehicle ? nearestLying(3.5) : null;
   anchor('lie', 'bub', ly ? (ly.e.state === 'down' ? 'Hugg av grenarna' : load.length >= SLEDS[G.sled].v ? 'Släden är full' : 'Klicka: lasta på släden') : '', ly ? midOf(ly, 1.4) : V(), !!ly);
-  anchor('sellF', 'bub', 'Sälj här!', V(MARKET.x, 4.8, MARKET.z), play && load.length >= SLEDS[G.sled].v);
-  anchor('sellT', 'bub', 'Sälj här för dubbelt!', V(TOWN.x, 4.8, TOWN.z), play && load.length > 0);
+  anchor('sellF', 'bub', 'Sälj här!', V(MARKET.x, 4.8, MARKET.z), play && cargo().length >= capacity());
+  anchor('sellT', 'bub', 'Sälj här för dubbelt!', V(TOWN.x, 4.8, TOWN.z), play && cargo().length > 0);
+  anchor('timber','bub','Timmersläp · '+G.timber.length+'/'+TRAILER_CAPACITY,V(trailer.x,3.55,trailer.z),
+    play && !vehicle && Math.hypot(P.x-trailer.x,P.z-trailer.z)<12);
   anchor('home', 'bub', isNight() ? 'Sov här' : 'Ditt hus', V(HOME.x + 3.6, 3.6, HOME.z), play && (isNight() || Math.hypot(P.x - HOME.x, P.z - HOME.z) < 14));
   anchor('bang', 'bang', '!', V(SHOPB.x + 2.5, 5.4, SHOPB.z), play && canBuy());
   anchor('nhp', 'bub', '♥'.repeat(Math.max(0, N.hp)), V(N.x, 2.5, N.z), play && N.state === 'here');
@@ -1798,7 +1933,7 @@ function overlays(dt) {
     play && G.stash.length>0 && Math.hypot(P.x-hideout.x,P.z-hideout.z)<18);
   const touch = $('stage').classList.contains('coarse');
   const near = vehicle || nearbyVehicle();
-  const button = vehicle ? 'Kliv av' : near===ATV ? 'ATV' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
+  const button = vehicle ? 'Kliv av' : near===TRACTOR ? 'Traktor' : near===ATV ? 'ATV' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
   const action = vehicle===RIG ? (RIG.auto ? 'Pausa' : 'Skörda') : 'Hugg';
   if ($('tChop').textContent!==action) $('tChop').textContent=action;
   if ($('tE').textContent !== button) $('tE').textContent = button;
@@ -1813,9 +1948,9 @@ function overlays(dt) {
     }
     else if (vehicle) {
       if (Math.abs(vehicle.v) < 1) h = touch ? 'Styr med spaken · Kliv av när du står still' : 'W: gasa · S: bromsa och backa · A/D: sväng · E: kliv av';
-      else if (load.length && P.x < 90) h = 'Kör längs vägen till staden för att sälja för dubbelt pris';
+      else if (cargo().length && P.x < 90) h = 'Kör längs vägen till staden för att sälja för dubbelt pris';
     }
-    else if (near) h = (touch ? 'Tryck på ' + button : 'Tryck E') + ' för att köra ' + (near===ATV ? 'fyrhjulingen' : near===RIG ? 'skördaren' : near === SKI ? 'snöskotern' : 'bilen');
+    else if (near) h = (touch ? 'Tryck på ' + button : 'Tryck E') + ' för att köra ' + (near===TRACTOR ? 'traktorn' : near===ATV ? 'fyrhjulingen' : near===RIG ? 'skördaren' : near === SKI ? 'snöskotern' : 'bilen');
     else if (isNight()) h = 'Det är natt. Gå in i ditt röda hus och sov till morgonen';
   }
   if ($('hint').textContent !== h) $('hint').textContent = h;

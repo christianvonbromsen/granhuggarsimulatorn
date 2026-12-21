@@ -91,7 +91,15 @@ Den orange snöskotern står till vänster om startplatsen och är gratis från 
 
 Gasa med **W**, styr med **A/D** och bromsa med **S**. Håll kvar **S** för att backa. Släpp gasen för att sakta ner. Tryck **V** för att se från förarplatsen.
 
-Stanna och kliv av för att hugga och lasta. Du behåller samma last när du byter fordon. Du kan sälja vid båda marknaderna med alla fordon. När du laddar om sidan står fordonen på sina startplatser igen.
+Stanna och kliv av för att hugga och lasta. Fyrhjulingen, skotern, bilen och skördaren delar slädens last. Du kan sälja vid båda marknaderna med alla fordon. När du laddar om sidan står fordonen på sina startplatser igen.
+
+## Traktor med timmersläp
+
+Den blå traktorn är gratis från början och står till höger om startplatsen, bakom bilen. Gå fram till hytten och tryck **E** eller **Traktor**. Släpet rymmer **30 granar** och har en egen last som sparas även när du kliver av eller laddar om sidan.
+
+1. Gå med släden intill timmersläpet eller kliv in i traktorn. Så många granar som får plats flyttas automatiskt. Resten ligger kvar på släden.
+2. Fyll på med fler slädlass eller kör direkt till marknaden. Ta ut svängarna och backa försiktigt. Släpet svänger runt dragkroken och en tung last ger långsammare acceleration.
+3. När traktorn når marknaden säljs släpets innehåll. Varje gran behåller sitt försäljningsvärde även om den visas som en stock. Eventuella granar på släden säljs separat.
 
 ## Kontroller
 
@@ -100,13 +108,13 @@ Stanna och kliv av för att hugga och lasta. Du behåller samma last när du byt
 | W, A, S, D | Gå eller kör |
 | Dra med musen eller använd piltangenterna | Vrid och luta kameran |
 | Mushjul | Zooma i tredjepersonsvy |
-| Vänsterklick, mellanslag eller J | Hugg, kvista, lasta eller tuta i bilen, på skotern eller på fyrhjulingen, styra skördarens automatik |
+| Vänsterklick, mellanslag eller J | Hugg, kvista, lasta eller tuta i traktorn, bilen, på skotern eller på fyrhjulingen, styra skördarens automatik |
 | E | Använd närmaste fordon. Stanna och tryck igen för att kliva av |
 | V | Växla mellan första- och tredjepersonsvy |
 | Esc eller E | Stäng butiken |
 | M | Slå av eller på ljudet |
 
-På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **ATV**, **Skoter**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
+På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **ATV**, **Skoter**, **Traktor**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
 
 ## Spara och börja om
 
