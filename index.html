@@ -157,6 +157,19 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
 #roomStatus:empty{display:none}
 .peerTag{font-size:15px;border:2px solid currentColor}
 @media(max-height:500px){#friends{font-size:13px;min-height:30px;padding:5px 8px}}
+#saveChoice{width:min(590px,96vw);max-height:92dvh;background:#10243e;color:#f5fbff;border:1px solid #47708f;border-radius:20px;padding:clamp(12px,3vw,24px)}
+#saveChoice::backdrop{background:#061223ce}
+#saveChoice h2{margin:0;font:700 26px Fredoka,sans-serif}
+#saveChoice p{margin:8px 0 14px;font-size:15px}
+#saveChoice table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:clamp(13px,3.5vw,16px);font-variant-numeric:tabular-nums}
+#saveChoice th,#saveChoice td{padding:7px 4px;overflow-wrap:anywhere;border-bottom:1px solid #ffffff20;text-align:right}
+#saveChoice th:first-child{text-align:left}
+#saveChoice .delta{color:#ffdc81;background:#ffcf610c}
+#saveChoice footer{position:sticky;bottom:0;background:#10243e;padding:12px 0 0;display:flex;gap:8px;flex-wrap:wrap}
+#saveChoice button,#reviewSave{font-size:15px;box-shadow:none;padding:9px 12px;background:#225e59;flex:1}
+#saveChoice #laterSave{background:#324764}
+#reviewSave{display:block;margin:auto}
+#reviewSave[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -174,6 +187,18 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
   <button type="button" id="showRanks">🏆 Topplista</button>
   <button type="button" id="friends">Spela ihop</button>
 </div>
+<dialog id="saveChoice" aria-labelledby="choiceTitle">
+  <h2 id="choiceTitle">Vilken sparfil vill du fortsätta med?</h2>
+  <p id="choiceInfo"></p>
+  <table><thead><tr><th>Framsteg</th><th>Den här enheten</th><th>Molnet</th></tr></thead>
+    <tbody id="saveRows"></tbody>
+  </table>
+  <footer>
+    <button id="laterSave" autofocus>Avbryt</button>
+    <button id="localSave">Behåll lokal</button>
+    <button id="cloudSave">Behåll molnfil</button>
+  </footer>
+</dialog>
 <dialog id="roomDialog" aria-labelledby="roomHeading">
   <div class="roomLine"><h2 id="roomHeading">Spela tillsammans</h2><button id="closeRoom">Stäng</button></div>
   <p>Upp till fyra spelare kan se varandra gå, hugga och köra. Var och en har egna granar, pengar och fordon. Använd olika spelarnamn eller spela som gäster.</p>
@@ -252,6 +277,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
     </div>
   </div>
   <div id="syncState" role="status"></div>
+  <button id="reviewSave" hidden>Jämför sparfiler</button>
 </main>
 <footer>W A S D: gå eller kör · dra med musen eller håll piltangenterna: vrid kameran · scroll: zooma · klick eller mellanslag: hugg, kvista och lasta · E: använd närmaste fordon eller kliv av · V: växla till förstapersonsvy och tillbaka · gå in i ditt hus på natten: sov till morgonen · Esc: lämna butiken · M: ljud av och på. På mobil: styrspak till vänster, knappar till höger, och dra på skärmen för att vrida kameran. Framstegen sparas i den här webbläsaren.</footer>
 
@@ -305,17 +331,22 @@ const cloudURL = 'https://pyaqgyorzrlgoznglacx.supabase.co', publishableKey = 's
 const cloudEnabled = !!(cloudURL && publishableKey);
 const levels = {axe:AXES.length-1,sled:SLEDS.length-1,grow:GROW.length-1,boots:BOOTS.length-1,
   zone:ZONES.length-1,dog:1,trap:1,harvester:1};
-function restoreGame(data) {
-  G.publicName=typeof data?.publicName==='string' ? data.publicName.slice(0,18) : '';
+function normalizedGame(data) {
+  const game={publicName:typeof data?.publicName==='string' ? data.publicName.slice(0,18) : ''};
   for (const [key,base] of Object.entries({...initial,dog:0,trap:0,harvester:0})) {
     const n=data?.[key];
-    G[key]=Number.isSafeInteger(n) && n>=0 && n<=(levels[key]??Number.MAX_SAFE_INTEGER) ? n : base;
+    game[key]=Number.isSafeInteger(n) && n>=0 && n<=(levels[key]??Number.MAX_SAFE_INTEGER) ? n : base;
   }
-  if(Number.isFinite(data?.clock) && data.clock>=0 && data.clock<24) G.clock=data.clock;
+  if(Number.isFinite(data?.clock) && data.clock>=0 && data.clock<24) game.clock=data.clock;
   const trees=items=>Array.isArray(items)?items.filter(t=>typeof t==='string' && Object.hasOwn(PRICE,t)):[];
-  G.timber=trees(data?.timber).slice(0,TRAILER_CAPACITY);
-  G.stash=trees(data?.stash);
-  load=restoreLoad(data?.load);
+  game.timber=trees(data?.timber).slice(0,TRAILER_CAPACITY);
+  game.stash=trees(data?.stash);
+  game.load=trees(data?.load).slice(0,SLEDS[game.sled].v);
+  return game;
+}
+function restoreGame(data) {
+  const {load:items,...game}=normalizedGame(data);
+  Object.assign(G,game);load=items;
 }
 function readLocal(key) {
   try {return JSON.parse(localStorage.getItem(key));} catch {return null;}
@@ -338,44 +369,167 @@ async function profileRPC(data=null) {
   if(!Number.isSafeInteger(row?.version)) throw Error('version');
   return row;
 }
+// Remember the last acknowledged state separately from unsent changes.
+let baseline=null, inFlight=null, retryTimer=0, deferred=false;
+function sameProgress(a,b) {
+  if(!a || !b)return a===b;
+  const progress=data=>{
+    const {day,clock,...game}=normalizedGame(data);
+    return JSON.stringify(game);
+  };
+  return progress(a)===progress(b);
+}
+function reconcile(local,cloud,base,attempt) {
+  if(!local || sameProgress(local,cloud) || sameProgress(local,base))return 'cloud';
+  if(!cloud || sameProgress(cloud,base) || sameProgress(cloud,attempt))return 'local';
+  // An alias can be merged independently. Purchases, money and loads must stay together.
+  if(base) {
+    const alias=d=>normalizedGame(d).publicName;
+    const justPlay=d=>({...d,publicName:''});
+    const localName=alias(local), remoteName=alias(cloud), oldName=alias(base);
+    if(localName===remoteName || localName===oldName || remoteName===oldName){
+      let progress;
+      if(sameProgress(justPlay(local),justPlay(base)))progress=cloud;
+      else if(sameProgress(justPlay(cloud),justPlay(base)) ||
+              sameProgress(justPlay(local),justPlay(cloud)))progress=local;
+      if(progress){
+        const merged={...normalizedGame(progress),publicName:localName===oldName?remoteName:localName,savedAt:Date.now()};
+        return sameProgress(merged,cloud)?'cloud':merged;
+      }
+    }
+  }
+  return 'compare';
+}
 function cacheProfile(data,dirty) {
   try {
-    localStorage.setItem(profileKey(),JSON.stringify(player ? {data,revision,dirty} : data));
+    const record=player ? {data,revision,dirty,base:dirty?baseline:null,attempt:dirty?inFlight:null} : data;
+    localStorage.setItem(profileKey(),JSON.stringify(record));
     return true;
   } catch {return false;}
 }
-async function flushProfile() {
-  if(sending || !pending || conflict) return;
-  sending=true;
+function chooseSave(local,cloud) {
+  const a=normalizedGame(local), b=normalizedGame(cloud);
+  const rows=$('saveRows');
+  rows.replaceChildren();
+  $('choiceInfo').textContent='Sparfilerna för '+player+' har olika framsteg. Skillnaderna är markerade. Ditt val ersätter den andra sparfilen.';
+  function row(label,x,y,always=false) {
+    if(!always && x===y)return;
+    const tr=rows.insertRow();
+    if(x!==y)tr.className='delta';
+    const th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
+    tr.insertCell().textContent=x;tr.insertCell().textContent=y;
+  }
+  const stamp=d=>Number.isSafeInteger(d.savedAt) && d.savedAt>0 && d.savedAt<8640000000000000 ?
+    new Date(d.savedAt).toLocaleString('sv-SE',{dateStyle:'short',timeStyle:'short'}) : 'Okänt';
+  row('Senast sparat',stamp(local),stamp(cloud),true);
+  row('Pengar',kr(a.money),kr(b.money),true);
+  row('Intjänat',kr(a.earned),kr(b.earned),true);
+  row('Fällda granar',a.felled,b.felled,true);
+  row('Speldag',a.day,b.day);
+  row('Yxa',AXES[a.axe].n,AXES[b.axe].n);
+  row('Skog',ZONES[a.zone].n,ZONES[b.zone].n);
+  row('Slädplatser',SLEDS[a.sled].v,SLEDS[b.sled].v);
+  const cargoText=items=>items.length?items.map(t=>NAME[t]).join(', '):'Tom';
+  for(const [key,label] of Object.entries({load:'Släde',timber:'Timmersläp',stash:'Gömställe'}))
+    row(label,cargoText(a[key]),cargoText(b[key]));
+  for(const [key,label] of Object.entries({boots:'Kängor',grow:'Gödsel',dog:'Vakthund',trap:'Fälla',harvester:'Skördare',deliveries:'Leveranser',wins:'Surnissen besegrad',goldLoaded:'Drömgranar',iceLoaded:'Isgranar',publicName:'Visningsnamn'}))
+    row(label,a[key],b[key]);
+  keys.clear();joyEnd({pointerId:joy.id});
+  const dialog=$('saveChoice');
+  return new Promise(resolve=>{
+    const finish=choice=>{dialog.close();resolve(choice);};
+    dialog.oncancel=ev=>{ev.preventDefault();finish('later');};
+    $('localSave').onclick=()=>finish('local');
+    $('cloudSave').onclick=()=>finish('cloud');
+    $('laterSave').onclick=()=>finish('later');
+    dialog.showModal();dialog.scrollTop=0;
+  });
+}
+function applyCloud(data) {
+  const oldZone=G.zone;
+  restoreGame(data);lastNight=null;
+  if((vehicle===RIG && !G.harvester) || G.zone<oldZone) {
+    if(RIG.job){const spot=RIG.job.s;removeTree(spot);newTree(spot,true);RIG.job=null;}
+    if(vehicle){vehicle.v=0;vehicle=null;}
+    sled.visible=ropeM.visible=true;rig.bed.visible=car.bed.visible=false;car.beam.intensity=0;
+    Object.assign(P,{x:2,z:16,sx:2,sz:18,h:Math.PI});
+    if(G.zone<oldZone){
+      Object.assign(SKI,SKI_HOME);Object.assign(ATV,ATV_HOME);Object.assign(RIG,RIG_HOME);
+      Object.assign(CAR,CAR_HOME);Object.assign(TRACTOR,TRACTOR_HOME);
+      Object.assign(trailer,{x:TRACTOR.x,z:TRACTOR.z+HITCH+DRAWBAR,h:TRACTOR.h});
+    }
+  }
+  markTrail();showFences();setAxeColor();updHud();renderShop();refreshLoad();
+}
+async function flushProfile(check=false) {
+  if(!player || !cloudEnabled || sending || conflict || deferred || (!pending && !check))return;
+  if(inFlight)check=true;
+  clearTimeout(retryTimer);sending=true;
   try {
-    while(pending) {
+    while(check || pending) {
+      if(check){
+        const row=await profileRPC();
+        check=false;
+        if(row.version===revision)continue;
+        let choice=reconcile(pending,row.data,baseline,inFlight);
+        if(choice==='compare'){
+          conflict=true;
+          try {choice=await chooseSave(pending,row.data);} finally {conflict=false;}
+          if(choice==='later'){
+            deferred=true;$('reviewSave').hidden=false;
+            syncStatus('Synk pausad · båda sparfilerna finns kvar');
+            return;
+          }
+        }
+        revision=row.version;baseline=row.data;inFlight=null;
+        if(choice==='cloud'){
+          pending=null;applyCloud(row.data);cacheProfile(row.data,false);
+        }else {
+          if(typeof choice==='object'){pending=choice;applyCloud(choice);}
+          cacheProfile(pending,true);
+        }
+        continue;
+      }
       const current=pending;
       syncStatus('Sparar …');
+      inFlight=current;cacheProfile(current,true);
       const row=await profileRPC(current);
-      if(row.conflict) {
-        conflict=true;
-        syncStatus('Nyare sparfil på annan enhet. Synk pausad. Ladda om för att välja version.');
-        return;
-      }
-      revision=row.version;
-      if(pending===current) pending=null;
+      if(row.conflict){check=true;continue;}
+      revision=row.version;baseline=current;inFlight=null;
+      if(pending===current)pending=null;
       cacheProfile(pending||current,!!pending);
     }
     syncStatus('Synkat');
   } catch {
-    syncStatus('Inte synkat · försöker igen');
-    setTimeout(flushProfile,15000);
+    syncStatus(pending?'Inte synkat · försöker igen':'Kan inte nå molnet · försöker igen');
+    retryTimer=setTimeout(()=>flushProfile(true),15000);
   } finally {sending=false;}
 }
 function save() {
-  const data=JSON.parse(JSON.stringify({...G,load}));
-  const remote=!!player && cloudEnabled;
-  const cached=cacheProfile(data,remote);
-  if(!remote) syncStatus(cached?'Sparat på den här enheten':'Kunde inte spara');
-  else {pending=data;flushProfile();}
+  const data={...normalizedGame({...G,load}),savedAt:Date.now()};
+  if(!player || !cloudEnabled){
+    syncStatus(cacheProfile(data,false)?'Sparat på den här enheten':'Kunde inte spara');
+    return;
+  }
+  if(conflict)return;
+  pending=data;
+  cacheProfile(data,true);
+  flushProfile();
 }
-addEventListener('online',flushProfile);
-addEventListener('pagehide',()=>{if(st==='play' || st==='shop') save();});
+function checkCloud(){
+  if(st==='play'||st==='shop')flushProfile(true);
+}
+function saveBeforeLeaving(){
+  if(st!=='play' && st!=='shop')return;
+  if(!player || !cloudEnabled)save();
+  else if(pending)flushProfile();
+}
+$('reviewSave').onclick=()=>{deferred=false;$('reviewSave').hidden=true;flushProfile(true);};
+addEventListener('online',checkCloud);
+addEventListener('pageshow',checkCloud);
+addEventListener('pagehide',saveBeforeLeaving);
+document.addEventListener('visibilitychange',()=>document.hidden?saveBeforeLeaving():checkCloud());
+setInterval(()=>{if(!document.hidden)checkCloud();},30000);
 const quests = [
   ['felled', 'Fäll 10 granar', 10, 200],
   ['deliveries', 'Sälj ett fullt lass i staden', 1, 300],
@@ -2115,7 +2269,7 @@ function overlays(dt) {
 let last = 0, mirrorTick = 0;
 function loop(ts) {
   const t = ts / 1000, dt = Math.min(.05, t - (last || t)); last = t;
-  if ($('ranks').open || $('roomDialog').open) {requestAnimationFrame(loop);return;}
+  if ($('ranks').open || $('roomDialog').open || $('saveChoice').open) {requestAnimationFrame(loop);return;}
   update(dt, t); animate(t);
   if (room) drawPeers(dt);
   renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
@@ -2154,7 +2308,7 @@ cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = clamp(cam.d
 const DIRS = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyM: 'm', KeyV: 'v', Space: ' ' };
 const keyOf = ev => DIRS[ev.code] || (ev.key || '').toLowerCase();
 document.addEventListener('keydown', ev => {
-  if ($('ranks').open || $('roomDialog').open) return;
+  if ($('ranks').open || $('roomDialog').open || $('saveChoice').open) return;
   if (ev.target.tagName==='INPUT') {
     if(ev.key==='Enter') {ev.preventDefault();start();}
     return;
@@ -2234,13 +2388,17 @@ async function start() {
         $('profileError').textContent='Hämtar sparfil …';
         const row=await profileRPC();
         if(dirty && row.version!==revision) {
-          if(confirm('Det finns två sparfiler. Vill du ersätta din lokala sparfil med den nyare molnversionen?')) dirty=false;
-          else if(!confirm('Vill du skriva över molnversionen med din lokala sparfil? Avbryt för att lämna båda oförändrade.')) {
+          let choice=reconcile(data,row.data,cached.base,cached.attempt);
+          if(choice==='compare')choice=await chooseSave(data,row.data);
+          if(choice==='later'){
             $('profileError').textContent='Ingen sparfil ändrades.';
             $('go').disabled=$('player').disabled=false;
             player='';return;
           }
+          if(typeof choice==='object')data=choice;
+          dirty=choice!=='cloud';
         }
+        baseline=row.data;
         revision=row.version;
         if(!dirty && revision) data=row.data;
       } catch {

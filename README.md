@@ -147,6 +147,10 @@ Ange ett smeknamn på startsidan eller lämna fältet tomt för gästspel. Ladda
 
 Molnsynk via Supabase är aktiverad för namngivna profiler. Använd samma namn på båda enheterna. Vänta tills det står **Synkat** innan du byter enhet. Gästspel sparas alltid bara i webbläsaren.
 
+Spelet söker efter ändringar när du öppnar profilen, återvänder till fliken eller får tillbaka nätverket, och var 30:e sekund medan spelet är öppet och synligt. Om bara en enhet har ändrat framstegen synkas de automatiskt. Skillnader i spelklockan eller speldagen utlöser ingen fråga.
+
+Om båda versionerna innehåller olika framsteg får du jämföra dem sida vid sida. **Behåll lokal** ersätter molnfilen och **Behåll molnfil** ersätter den lokala filen. **Avbryt** lämnar båda oförändrade. Under pågående spel kan du öppna jämförelsen igen via **Jämför sparfiler**. Äldre sparfiler kan sakna tidsstämpel eller en tidigare gemensam version att jämföra med.
+
 ### Ansluta en egen kopia till en annan databas
 
 Kör [profiles.sql](profiles.sql) i ett Supabase-projekt och ange projektets URL och publika nyckel i `cloudURL` och `publishableKey` i [index.html](index.html). Lägg aldrig en hemlig nyckel i spelet. Namnen är delade profiler utan autentisering. Använd upplägget för en liten betrodd grupp. En publik installation kan få obehöriga skrivningar och förbruka databaskvoten.
