@@ -153,11 +153,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
           <li>Gå med <b>W A S D</b>. <b>Dra med musen</b> (eller håll piltangenterna) för att vrida kameran runt dig och <b>scrolla</b> för att zooma.</li>
           <li><b>Klicka</b> (eller tryck mellanslag) vid en gran tills den faller. Den ligger kvar i snön: hugg av grenarna och klicka sedan en gång till för att lasta den på släden.</li>
           <li>Sälj lasset på <b>julgransmarknaden</b>, eller hoppa in i <b>bilen</b> med <b>E</b> och kör längs vägen till <b>staden</b>, där granarna säljs för dubbelt pris.</li>
-          <li>Tryck <b>V</b> för att se världen genom gubbens ögon, eller från förarplatsen i bilen. Tryck V igen för att gå tillbaka.</li>
+          <li>Den orange <b>snöskotern</b> står till vänster om startplatsen. Tryck <b>E</b> nära den för att dra släden genom skogen. Växla vy med <b>V</b>.</li>
           <li>Ett dygn tar sju minuter. När det blir <b>natt</b> kan du gå in genom dörren till <b>ditt röda hus</b> och sova till morgonen. På natten stjäl Surnissen ingenting.</li>
           <li>Gå in genom dörren på <b>butiken</b> för att köpa bättre yxa, större släde och nya skogar.</li>
         </ol>
-        <p>Se upp för Surnissen. Var tredje minut smyger han in och stjäl granar. Hugg honom tre gånger så flyr han och tappar pengar.</p>
+        <p>Träffa Surnissen tre gånger för att få en belöning. Följ de lila spåren till hans gömställe för att ta tillbaka stulna granar.</p>
         <button id="go" type="button">Börja hugga</button>
       </div>
     </div>
@@ -165,12 +165,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
       <div class="panel" role="dialog" aria-label="Butiken">
         <div class="ph"><h2>Butiken</h2><span class="cash" id="cash"></span><button id="close" type="button">Gå ut</button></div>
         <div class="grid" id="shop"></div>
+        <h3>Uppdrag</h3>
+        <div id="quests"></div>
         <div class="stats"><span id="stats"></span><button id="reset" type="button">Börja om från början</button></div>
       </div>
     </div>
   </div>
 </main>
-<footer>W A S D: gå eller kör · dra med musen eller håll piltangenterna: vrid kameran · scroll: zooma · klick eller mellanslag: hugg, kvista och lasta · E: kliv i och ur bilen · V: växla till förstapersonsvy och tillbaka · gå in i ditt hus på natten: sov till morgonen · Esc: lämna butiken · M: ljud av och på. På mobil: styrspak till vänster, knappar till höger, och dra på skärmen för att vrida kameran. Framstegen sparas i den här webbläsaren.</footer>
+<footer>W A S D: gå eller kör · dra med musen eller håll piltangenterna: vrid kameran · scroll: zooma · klick eller mellanslag: hugg, kvista och lasta · E: använd närmaste fordon eller kliv av · V: växla till förstapersonsvy och tillbaka · gå in i ditt hus på natten: sov till morgonen · Esc: lämna butiken · M: ljud av och på. På mobil: styrspak till vänster, knappar till höger, och dra på skärmen för att vrida kameran. Framstegen sparas i den här webbläsaren.</footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -190,8 +192,8 @@ const AXES = [
   { n: 'Rostig yxa', dmg: 1, c: 0, col: '#9c8a74' },
   { n: 'Järnyxa', dmg: 2, c: 150, col: '#aab4bd' },
   { n: 'Stålyxa', dmg: 4, c: 600, col: '#e4ebf2' },
-  { n: 'Guldyxa', dmg: 7, c: 2000, col: '#f2c14e' },
-  { n: 'Tomtens yxa', dmg: 12, c: 6000, col: '#e8333f' }
+  { n: 'Guldyxa', dmg: 7, c: 2000, col: '#f2c14e', bonus: .2 },
+  { n: 'Tomtens yxa', dmg: 12, c: 6000, col: '#e8333f', bonus: .2, autoTrim: true }
 ];
 const SLEDS = [3, 6, 10, 16, 25].map((v, i) => ({ v, c: [0, 100, 400, 1200, 4000][i] }));
 const BOOTS = [1, 1.2, 1.4, 1.65].map((v, i) => ({ v, c: [0, 200, 800, 2500][i] }));
@@ -199,18 +201,44 @@ const GROW = [10, 7, 5, 3].map((v, i) => ({ v, c: [0, 250, 1000, 3000][i] }));
 const ZONES = [
   { n: 'Hemmaskogen', c: 0, minZ: -8 },
   { n: 'Granbacken', c: 500, minZ: -33 },
-  { n: 'Djupa skogen', c: 2500, minZ: -58 }
+  { n: 'Djupa skogen', c: 2500, minZ: -58 },
+  { n: 'Frostskogen', c: 10000, minZ: -83 }
 ];
-const PRICE = { gran: 40, stor: 120, guld: 400 };
-const HP = { gran: 3, stor: 8, guld: 15 };
-const NAME = { gran: 'Gran', stor: 'Storgran', guld: 'Drömgran' };
-const TH = { gran: 4.6, stor: 6.6, guld: 5.4 };
-const MIXES = [[.85, .15, 0], [.45, .45, .1], [.15, .5, .35]];
+const FROST_EDGE = ZONES[2].minZ, FOREST_END = ZONES[ZONES.length - 1].minZ;
+const PRICE = { gran: 40, stor: 120, guld: 400, is: 750 };
+const HP = { gran: 3, stor: 8, guld: 15, is: 24 };
+const NAME = { gran: 'Gran', stor: 'Storgran', guld: 'Drömgran', is: 'Isgran' };
+const TH = { gran: 4.6, stor: 6.6, guld: 5.4, is: 6 };
+// Cumulative thresholds for ordinary, large and dream trees. The rest are ice trees.
+const MIXES = [[.85, 1, 1], [.45, .90, 1], [.15, .65, 1], [0, .30, .60]];
 const SAVE = 'granhugg-sim-v1';
-const G = { money: 0, axe: 0, sled: 0, boots: 0, grow: 0, zone: 0, felled: 0, earned: 0, clock: 8, day: 1 };
-try { Object.assign(G, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) {}
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) {} };
+const initial = { money: 0, axe: 0, sled: 0, boots: 0, grow: 0, zone: 0, felled: 0, earned: 0, clock: 8, day: 1, deliveries: 0, wins: 0, goldLoaded: 0, iceLoaded: 0 };
+const G = { ...initial, dog: 0, trap: 0, stash: [], harvester: 0 };
 let load = [];
+function restoreLoad(items) {
+  return Array.isArray(items) ? items.filter(t => typeof t === 'string' && Object.hasOwn(PRICE, t)).slice(0, SLEDS[G.sled].v) : [];
+}
+try {
+  const { load: items, ...progress } = JSON.parse(localStorage.getItem(SAVE) || '{}');
+  Object.assign(G, progress);
+  G.stash = Array.isArray(G.stash) ? G.stash.filter(t => typeof t === 'string' && Object.hasOwn(PRICE,t)) : [];
+  load = restoreLoad(items);
+} catch (e) {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ ...G, load })); } catch (e) {} };
+const quests = [
+  ['felled', 'Fäll 10 granar', 10, 200],
+  ['deliveries', 'Sälj ett fullt lass i staden', 1, 300],
+  ['wins', 'Besegra Surnissen 5 gånger', 5, 1000],
+  ['goldLoaded', 'Lasta 10 drömgranar', 10, 2000],
+  ['iceLoaded', 'Lasta 5 isgranar i Frostskogen', 5, 2500]
+];
+function advanceQuest(key) {
+  const [, , goal, reward] = quests.find(q => q[0] === key);
+  if (++G[key] !== goal) return;
+  G.money += reward;
+  G.earned += reward;
+  say('Uppdrag klart! +' + kr(reward), '#9fffc1');
+}
 
 // places in the world (metres; y is up, the forest lies toward -z, the town toward +x)
 const MARKET = V(-20, 0, 9), SHOPB = V(-20, 0, -1), DOOR = V(-16.6, 0, -1), TOWN = V(110, 0, 9);
@@ -297,6 +325,7 @@ function signPlane(text, w, h, bg = '#3b2414', fg = '#ffe6a8', sub = '') {
 
 // ================= ground, distant forest, mountains =================
 const hAt = (x, z) => {
+  if (Math.abs(x) <= 35 && z >= FOREST_END - 7 && z <= 30) return 0;
   const d = Math.max(0, Math.hypot(x - 40, z + 10) - 95);
   return (Math.sin(x * .07) * Math.cos(z * .05) * 1.6 + Math.sin(x * .021 + z * .013) * 3) * Math.min(1, d / 40);
 };
@@ -316,7 +345,7 @@ const hAt = (x, z) => {
   let n = 0;
   for (let i = 0; i < 2000 && n < 900; i++) {
     const x = rnd(-110, 190), z = rnd(-130, 90);
-    const inPlay = (x > -34 && x < 34 && z > -64 && z < 28) || (x > 18 && x < 100 && z > -10 && z < 31) || (x > 86 && x < 142 && z > -30 && z < 34);
+    const inPlay = (x > -34 && x < 34 && z > FOREST_END - 6 && z < 28) || (x > 18 && x < 100 && z > -10 && z < 31) || (x > 86 && x < 142 && z > -30 && z < 34);
     if (inPlay) continue;
     const h = rnd(5, 11), r = h * rnd(.26, .33), y = hAt(x, z);
     m4.compose(V(x, y + h / 2, z), q, sc.set(r, h, r)); ringT.setMatrixAt(n, m4);
@@ -333,31 +362,41 @@ const hAt = (x, z) => {
 // ================= trees =================
 const NEEDLES = { gran: ['#1d4a31', '#24573a', '#2b6342'], stor: ['#10331f', '#16402a', '#1c4a31'], guld: ['#3b6a2b', '#4d7a30', '#5b8a36'] };
 const SNOW = mat('#f2f7fd'), TRUNK = mat('#5a3a22'), RIBBON = mat('#c8202f');
+const ice = mat('#84edff', { emissive: '#126599', roughness: .2 });
+const iceTips = mat('#dbffff', { emissive: '#388eaa' });
 function makeTree(type, small = false) {
   const g = new T.Group(), H = TH[type], R = H * .36;
   g.add(mesh(cyl(.16, .24, H * .3, 7), TRUNK, 0, H * .15, 0));
   const tiers = small ? 3 : type === 'stor' ? 6 : 5;
   for (let i = 0; i < tiers; i++) {
     const t = i / tiers, r = R * (1 - t * .8), h = H * .34, y = H * .14 + t * H * .7;
-    const nm = type === 'guld' ? mat(NEEDLES.guld[i % 3], { emissive: '#5a3c00', emissiveIntensity: .35 }) : mat(NEEDLES[type][i % 3]);
+    const nm = type === 'is' ? ice : type === 'guld' ? mat(NEEDLES.guld[i % 3], { emissive: '#5a3c00', emissiveIntensity: .35 }) : mat(NEEDLES[type][i % 3]);
     const c = mesh(cone(r, h, 9), nm, 0, y + h / 2, 0); c.rotation.y = Math.random() * 3; g.add(c);
     if (!small) { const s = mesh(cone(r * .78, h * .5, 9), SNOW, 0, y + h * .72, 0); s.rotation.y = c.rotation.y + .3; g.add(s); }
   }
   if (type === 'guld') g.add(mesh(cyl(.27, .27, .16, 10), RIBBON, 0, H * .12, 0));
+  if (type === 'is') {
+    const tip = mesh(new T.OctahedronGeometry(.31), iceTips, 0, H, 0);
+    tip.scale.y = 1.8;
+    g.add(tip);
+  }
   return g;
 }
 
 // tree spots per zone (zone 0 is around the start, zones 1 and 2 lie deeper in the forest toward -z)
+const treeModels = {};
 const spots = [];
 const ZSPOTS = [
   [[-8, -5], [0, -6], [9, -4], [18, -6], [-10, 4], [-2, 3], [7, 3], [15, -1], [-6, 11], [24, -3]],
   [[-22, -14], [-13, -17], [-4, -14], [5, -17], [14, -14], [23, -17], [-18, -26], [-8, -28], [2, -25], [12, -28], [21, -26]],
-  [[-21, -40], [-12, -42], [-3, -39], [6, -42], [15, -40], [23, -43], [-17, -51], [-7, -53], [3, -50], [13, -53], [22, -51]]
+  [[-21, -40], [-12, -42], [-3, -39], [6, -42], [15, -40], [23, -43], [-17, -51], [-7, -53], [3, -50], [13, -53], [22, -51]],
+  [[-23,-65], [-14,-67], [-5,-65,'is'], [6,-66], [15,-64], [23,-66],
+   [-22,-76], [-13,-78,'is'], [-4,-75], [5,-78], [14,-76,'is'], [23,-78]]
 ];
 const moundG = sph(1, 10); moundG.scale(1.3, .28, 1.3);
 const stumpG = cyl(.22, .26, .35, 9);
-ZSPOTS.forEach((list, zone) => list.forEach(([x, z]) => {
-  const s = { x: x + rnd(-.8, .8), z: z + rnd(-.8, .8), zone, e: null, stump: 0 };
+ZSPOTS.forEach((list, zone) => list.forEach(([x, z, fixedType]) => {
+  const s = { x: x + rnd(-.8, .8), z: z + rnd(-.8, .8), zone, fixedType, e: null, stump: 0 };
   const m = mesh(moundG, SNOW, s.x, 0, s.z); m.castShadow = false; scene.add(m);
   s.stumpMesh = mesh(stumpG, mat('#7a5332'), s.x, .17, s.z); s.stumpMesh.visible = false; scene.add(s.stumpMesh);
   spots.push(s);
@@ -365,10 +404,13 @@ ZSPOTS.forEach((list, zone) => list.forEach(([x, z]) => {
 
 function newTree(s, grown) {
   const mx = MIXES[s.zone], r = Math.random();
-  const type = r < mx[0] ? 'gran' : r < mx[0] + mx[1] ? 'stor' : 'guld';
-  const pivot = new T.Group(), tree = makeTree(type);
+  const type = s.fixedType || (r < mx[0] ? 'gran' : r < mx[1] ? 'stor' : r < mx[2] ? 'guld' : 'is');
+  // Clones share geometry and materials, but each branch has its own transform.
+  const model = treeModels[type] || (treeModels[type] = makeTree(type));
+  const pivot = new T.Group(), tree = model.clone();
+  tree.rotation.y = Math.random() * Math.PI * 2;
   pivot.add(tree); pivot.position.set(s.x, 0, s.z); scene.add(pivot);
-  const gt = GROW[G.grow].v * (type === 'guld' ? 1.6 : type === 'stor' ? 1.25 : 1);
+  const gt = GROW[G.grow].v * (type === 'is' ? 2 : type === 'guld' ? 1.6 : type === 'stor' ? 1.25 : 1);
   s.e = { type, pivot, tree, hp: HP[type], max: HP[type], t: grown ? gt : 0, gt, state: grown ? 'stand' : 'up', fall: 0, landed: false, wob: 0, H: TH[type] };
   setGrow(s.e);
 }
@@ -376,6 +418,43 @@ function removeTree(s) { if (s.e) { scene.remove(s.e.pivot); s.e = null; } }
 const grow = e => e.state === 'up' ? Math.min(1, e.t / e.gt) : 1;
 function setGrow(e) { const g = .2 + .8 * grow(e); e.tree.scale.set(g, g, g); }
 spots.forEach(s => newTree(s, true));
+
+// Keep the ice ridges beyond the walkable edge and draw them in a single batch.
+const frostFog = new T.Color('#83d7ee');
+const aurora = new T.MeshBasicMaterial({
+  transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+  map: canvasTex(1024, 256, (ctx, w, h) => {
+    for (let x = 0; x < w; x++) {
+      const u = x / w;
+      const base = h * (.71 + .12 * Math.sin(14 * u) + .05 * Math.sin(35 * u));
+      const band = ctx.createLinearGradient(0, 0, 0, base);
+      band.addColorStop(0, 'transparent');
+      band.addColorStop(.52, '#7859ee44');
+      band.addColorStop(.88, '#39ffc6');
+      band.addColorStop(1, 'transparent');
+      ctx.globalAlpha = Math.sin(Math.PI * u) * (.75 + .15 * Math.sin(x * .19) + .1 * Math.sin(x * .73));
+      ctx.fillStyle = band;
+      ctx.fillRect(x, 0, 1, base);
+    }
+  })
+});
+const northernLights = mesh(new T.PlaneGeometry(125, 29), aurora, 0, 18, FOREST_END - 29, false);
+scene.add(northernLights);
+{
+  const crystals = new T.InstancedMesh(new T.OctahedronGeometry(1), ice, 48);
+  const shard = new T.Object3D();
+  for (let i = 0; i < crystals.count; i++) {
+    const side = i < 24;
+    shard.position.set(side ? (i % 2 ? 31 : -31) : (i - 35.5) * 2.6, .3,
+      side ? FROST_EDGE - 2 - Math.floor(i / 2) * 2 : FOREST_END - 3);
+    shard.rotation.z = .23 * Math.sin(i * 4);
+    shard.scale.set(1.7, 2.5 + 3.5 * Math.abs(Math.sin(i * 1.7)), 1.6);
+    shard.updateMatrix();
+    crystals.setMatrixAt(i, shard.matrix);
+  }
+  crystals.frustumCulled = false;
+  scene.add(crystals);
+}
 
 // ================= buildings =================
 function stall(label) {
@@ -435,11 +514,12 @@ const homeWin = [];
   g.position.copy(HOME); scene.add(g);
 }
 // fences across the forest at the edge of the next locked zone
-const fences = [1, 2].map(zi => {
+const fences = ZONES.slice(1).map((zone, i) => {
+  const zi = i + 1;
   const g = new T.Group();
   for (let x = -30; x <= 30; x += 3) g.add(mesh(cyl(.08, .1, 1.2, 6), mat('#4b2f1a'), x, .6, 0), mesh(sph(.12, 6), SNOW, x, 1.22, 0));
   g.add(mesh(box(60, .06, .06), mat('#c8202f'), 0, 1, 0));
-  const sign = signPlane('Låst: ' + ZONES[zi].n, 3.4, 1.2, '#efe4cc', '#3b2414', 'Köp i butiken för ' + kr(ZONES[zi].c));
+  const sign = signPlane('Låst: ' + zone.n, 3.4, 1.2, '#efe4cc', '#3b2414', 'Köp i butiken för ' + kr(zone.c));
   sign.position.set(0, 1.9, .1); g.add(sign, mesh(box(.12, 1.6, .12), mat('#4b2f1a'), 0, .8, 0));
   g.position.set(2, 0, ZONES[zi - 1].minZ - 1.2); scene.add(g);
   return g;
@@ -513,7 +593,7 @@ const PL = (() => {
   g.add(legL, legR, torso, belt, head, armL, armR);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  return { g, legL, legR, armL, armR, blade };
+  return { g, legL, legR, armL, armR, blade, head, torso };
 })();
 const setAxeColor = () => { PL.blade.material = fpBlade.material = mat(AXES[G.axe].col, { metalness: .6, roughness: .35 }); };
 // the axe you see in your hand in first person
@@ -526,7 +606,7 @@ const fpAxe = new T.Group(), fpBlade = mesh(box(.05, .3, .26), mat(AXES[0].col, 
   camera.add(fpAxe); scene.add(camera);
 }
 
-const P = { x: 2, z: 16, h: Math.PI, ph: 0, moving: false, swing: 0, cd: 0, car: false, atDoor: false, sx: 2, sz: 18, lockSaid: 0 };
+const P = { x: 2, z: 16, h: Math.PI, ph: 0, moving: false, swing: 0, cd: 0, atDoor: false, sx: 2, sz: 18, lockSaid: 0 };
 
 // sled with its load
 const sled = new T.Group();
@@ -548,6 +628,112 @@ function stackLoad(group, cols, len, y0) { // lying trees stacked in rows
   });
 }
 
+// Snowmobile, facing local +Z. The skis pivot independently of the leaning rider.
+const SKI_HOME = { x: -1.5, z: 13, h: Math.PI };
+const SKI = { ...SKI_HOME, v: 0, steer: 0, slip: 0 };
+const skoter = (() => {
+  const g = new T.Group(), rider = new T.Group(), skis = [], bars = new T.Group();
+  const rubber = mat('#172030'), paint = mat('#ff620e'), trim = mat('#ffc333');
+  const lamp = mat('#fff6c1', { emissive: '#ffda82' });
+  const rail = mat('#778692', { metalness: .5 });
+  const track = mesh(box(.56,.34,1.52), rubber, 0,.22,-.47);
+  g.add(track, mesh(box(.86,.21,2.1), paint, 0,.5,-.13),
+    mesh(box(.54,.18,1.04), rubber, 0,.68,-.46),
+    mesh(box(.44,.09,.05), mat('#ee2320',{emissive:'#ab1210'}), 0,.51,-1.2));
+  const hood = mesh(box(.89,.43,1.03), paint, 0,.77,.64);
+  hood.rotation.x = .27;
+  g.add(hood, mesh(box(.56,.13,.09), lamp, 0,.72,1.16));
+  const shield = mesh(box(.73,.38,.055), mat('#345874'), 0,1.12,.62);
+  shield.rotation.x = -.52;
+  g.add(shield);
+  const tread = box(.59,.045,.055);
+  for (let i=0; i<10; i++) g.add(mesh(tread, rubber, 0,.05,-1.17+i*.15));
+  bars.position.set(0,1.17,.26);
+  bars.add(mesh(box(1,.065,.07), rubber), mesh(box(.075,.35,.075), rail, 0,-.17,0));
+  for (const side of [-1,1]) {
+    const ski = new T.Group();
+    ski.position.set(side*.55,.08,.8);
+    const nose = mesh(box(.17,.085,.38), paint, 0,.09,.78);
+    nose.rotation.x = -.55;
+    ski.add(mesh(box(.18,.09,1.3), rubber), nose, mesh(box(.09,.4,.1), rail, 0,.21,0));
+    skis.push(ski);
+    g.add(ski, mesh(box(.12,.08,1.1), rail, side*.46,.34,-.24),
+      mesh(box(.12,.08,1), trim, side*.42,.63,.54));
+    const arm = mesh(box(.17,.18,.66), PL.armL.children[0].material, side*.39,.56,.32);
+    arm.rotation.x = .34;
+    rider.add(arm, mesh(sph(.105,8),rubber,side*.4,.43,.63),
+      mesh(box(.22,.22,.59),mat('#1f2833'),side*.32,.05,.22),
+      mesh(box(.2,.37,.22),mat('#1f2833'),side*.36,-.13,.42),
+      mesh(box(.22,.15,.36),rubber,side*.39,-.3,.49));
+  }
+  const torso = PL.torso.clone(), head = PL.head.clone();
+  torso.position.set(0,.42,.06); torso.rotation.x = .16;
+  head.position.set(0,.97,.15);
+  rider.position.set(0,.75,-.38);
+  rider.add(torso, head); g.add(rider, bars); scene.add(g);
+  return { g, rider, skis, bars };
+})();
+let vehicle = null;
+const RIG_HOME = { x: 6, z: 15, h: Math.PI };
+const RIG = { ...RIG_HOME, v:0, steer:0, auto:true, job:null, spin:0 };
+const rig = (() => {
+  const g=new T.Group(), bed=new T.Group(), wheels=[], jaws=[];
+  const yellow=mat('#ffbc14'), steel=mat('#303840'), rubber=mat('#12181b');
+  const pane=mat('#5994a4',{transparent:true,opacity:.36,depthWrite:false});
+  const light=mat('#fff9dc',{emissive:'#ffedaf'});
+  const add=(geo,m,x,y,z)=>{const part=mesh(geo,m,x,y,z);g.add(part);return part;};
+  add(box(1.95,.52,5.2),steel,0,1,0);
+  add(box(2.12,.34,2.1),yellow,0,1.42,1.34);
+  add(box(1.83,1.5,1.65),pane,0,2.32,1.38);
+  add(box(2.1,.2,1.95),yellow,0,3.15,1.38);
+  add(box(.83,.82,.22),steel,0,2,.81);
+  add(box(1.4,.28,.42),steel,0,1.8,2);
+  add(box(1.96,.14,2.5),yellow,0,1.34,-1.34);
+  bed.position.set(0,1.42,-1.34);g.add(bed);
+  const tire=cyl(.62,.62,.49,16), rim=cyl(.34,.34,.52,12);
+  for(const side of [-1,1]){
+    for(const z of [.58,2.19]) add(box(.1,1.54,.1),steel,side*.88,2.34,z);
+    add(box(.42,.13,.14),light,side*.68,3.1,2.37);
+    add(box(.3,.15,.1),mat('#dc2720'),side*.75,1.12,-2.61);
+    for(const z of [-2.46,-.32]) add(box(.11,1.4,.13),steel,side*.97,2.04,z);
+    for(const z of [-2,-.68,.68,2]){
+      const wheel=new T.Group();
+      wheel.position.set(side*1.04,.63,z);
+      for(const [geo,m] of [[tire,rubber],[rim,yellow]]){
+        const part=mesh(geo,m);part.rotation.z=Math.PI/2;wheel.add(part);
+      }
+      wheel.add(mesh(box(.04,.1,.51),steel,side*.27,0,0));
+      wheels.push(wheel);g.add(wheel);
+    }
+  }
+  const driver=PL.head.clone();driver.position.set(0,2.57,1.29);g.add(driver);
+  const base=V(0,3.45,0);
+  add(cyl(.32,.43,2.25),yellow,0,2.36,0);
+  const upper=add(box(.32,1,.34),yellow), lower=add(box(.23,1,.26),steel);
+  const joint=add(sph(.26,10),steel);
+  const grip=new T.Group();g.add(grip);
+  grip.add(mesh(box(.86,.38,.45),yellow,0,.42,-.22));
+  for(const side of [-1,1]){
+    const jaw=mesh(box(.14,.43,.84),steel,side*.48,0,0);
+    jaw.add(mesh(box(.29,.12,.14),yellow,-side*.08,-.14,.36));
+    grip.add(jaw);jaws.push(jaw);
+  }
+  const up=V(0,1,0);
+  function link(part,a,b) {
+    const dir=b.clone().sub(a);
+    part.position.lerpVectors(a,b,.5);part.scale.y=dir.length();
+    part.quaternion.setFromUnitVectors(up,dir.normalize());
+  }
+  function pose(tip,closed) {
+    const elbow=joint.position.lerpVectors(base,tip,.52);
+    elbow.y=Math.max(4.5,tip.y+1.25);
+    link(upper,base,elbow);link(lower,elbow,tip);
+    grip.position.copy(tip);grip.rotation.y=Math.atan2(tip.x,tip.z);
+    jaws.forEach((j,i)=>j.position.x=(i?1:-1)*(closed ? .26 : .48));
+  }
+  scene.add(g);
+  return {g,bed,wheels,driver,pose};
+})();
 // the pickup
 const CAR = { x: CAR_HOME.x, z: CAR_HOME.z, h: CAR_HOME.h, v: 0, steer: 0, wheel: 0 };
 const car = (() => {
@@ -713,6 +899,10 @@ function snd(type) {
     if (type === 'buy') [523, 659, 784, 1047].forEach((f, i) => tone(t + .08 * i, 'triangle', f, f, .15, .3));
     if (type === 'nisse') [392, 349, 311, 277].forEach((f, i) => tone(t + .11 * i, 'sawtooth', f, f * .9, .07, .1));
     if (type === 'steal') { noise(t, .25, 900, 1, .5); tone(t, 'square', 600, 200, .06, .3); }
+    if (type === 'bark') [0,.19].forEach(delay => {
+      noise(t+delay,.1,650,1,.35);
+      tone(t+delay,'sawtooth',310,115,.09,.13);
+    });
     if (type === 'honk') { tone(t, 'square', 349, 349, .07, .18); tone(t, 'square', 440, 440, .05, .18); tone(t + .22, 'square', 349, 349, .07, .25); tone(t + .22, 'square', 440, 440, .05, .25); }
     if (type === 'door') noise(t, .12, 500, 1.5, .6);
     if (type === 'engine') { tone(t + .1, 'sawtooth', 50, 110, .08, .5); noise(t + .1, .5, 200, .8, .3); }
@@ -738,8 +928,18 @@ function solid(x, z, r) {
   for (const s of spots) { const e = s.e; if (e && (e.state === 'stand' || e.state === 'up') && Math.hypot(s.x - x, s.z - z) < r + .4 * grow(e)) return true; }
   return false;
 }
+function parkedDistance(v, x, z) {
+  const dx = x - v.x, dz = z - v.z, half = v === SKI ? .85 : 1.5;
+  const along = dx*Math.sin(v.h) + dz*Math.cos(v.h);
+  const across = dx*Math.cos(v.h) - dz*Math.sin(v.h);
+  return Math.hypot(across, Math.max(0, Math.abs(along)-half)) - (v === SKI ? .6 : 1.15);
+}
+const fleet = () => G.harvester ? [SKI,CAR,RIG] : [SKI,CAR];
 function tryMove(o, dx, dz, r) { // slides along obstacles; returns true when something was in the way
-  const stuck = solid(o.x, o.z, r), ok = (x, z) => walkable(x, z) && (stuck || !solid(x, z, r));
+  const others = o === P ? [] : fleet().filter(v=>v!==o);
+  const stuck = solid(o.x, o.z, r);
+  const ok = (x, z) => walkable(x, z) && (stuck || !solid(x, z, r)) &&
+    others.every(v=>parkedDistance(v,x,z)>=Math.min(r,parkedDistance(v,o.x,o.z)));
   let hit = false;
   if (ok(o.x + dx, o.z)) o.x += dx; else if (dx) hit = true;
   if (ok(o.x, o.z + dz)) o.z += dz; else if (dz) hit = true;
@@ -758,6 +958,7 @@ const lying = e => e && (e.state === 'down' || e.state === 'log');
 function trimLook(e) { // branches get shorter as you trim, and the snow falls off
   const f = e.state === 'log' ? 0 : e.thp / e.tmax;
   e.tree.children.forEach(c => {
+    if (c.material === iceTips) { c.visible = f > 0; return; }
     if (!(c.geometry instanceof T.ConeGeometry)) return;
     if (c.material === SNOW) { c.visible = f > .5; return; }
     const k = .2 + .8 * f; c.scale.set(k, 1, k);
@@ -771,7 +972,12 @@ function nearestLying(maxD) {
 let lastHit = null;
 function chop() {
   if (st !== 'play' || P.cd > 0) return;
-  if (P.car) { P.cd = .5; snd('honk'); float(V(CAR.x, 3, CAR.z), 'Tut tut!'); return; }
+  if (vehicle===RIG) {
+    RIG.auto=!RIG.auto; P.cd=.25;
+    say(RIG.auto ? 'Automatisk skörd på' : 'Automatisk skörd av');
+    return;
+  }
+  if (vehicle) { P.cd = .5; snd('honk'); float(V(vehicle.x, 3, vehicle.z), 'Tut tut!'); return; }
   P.swing = 1; P.cd = .3;
   if (hitNisse()) return;
   let target = null, bd = 1e9, sapling = false;
@@ -800,8 +1006,13 @@ function chop() {
     }
     // a trimmed tree: lift it onto the sled
     if (load.length >= SLEDS[G.sled].v) { snd('full'); say('Släden är full! Sälj den', '#ff9aa5'); return; }
+    const extra = e.bonus && load.length + 2 <= SLEDS[G.sled].v;
     load.push(e.type);
-    float(V(m.x, 1.8, m.z), '+1 ' + NAME[e.type].toLowerCase() + ' på släden', e.type === 'guld' ? '#f2c14e' : '#ffffff');
+    if (extra) load.push(e.type);
+    if (e.type === 'guld') advanceQuest('goldLoaded');
+    if (e.type === 'is') advanceQuest('iceLoaded');
+    const message = extra ? 'Bonus! +2 × ' + NAME[e.type] : '+1 ' + NAME[e.type].toLowerCase() + ' på släden';
+    float(V(m.x, 1.8, m.z), message, extra || e.type === 'guld' ? '#f2c14e' : '#ffffff');
     burst(V(m.x, .5, m.z), 16, 'snow', 1.2, 2); snd('door');
     removeTree(target); target.stump = 1.8;
     save(); updHud(); refreshLoad();
@@ -812,17 +1023,25 @@ function chop() {
   burst(V(target.x, .9, target.z), 12, 'chip', .6, 4);
   burst(V(target.x, e.H * .6, target.z), 10, 'snow', 1.2, 1);
   if (e.hp > 0) { snd('hit'); return; }
-  G.felled++;
+  advanceQuest('felled');
   snd(e.type === 'guld' ? 'gold' : 'chop');
   float(V(target.x, e.H + .5, target.z), 'Timmer!', e.type === 'guld' ? '#f2c14e' : '#ffffff');
   e.state = 'fall'; e.fall = 0; e.tree.rotation.z = 0;
+  const axe = AXES[G.axe];
+  e.autoTrim = axe.autoTrim;
+  e.bonus = axe.bonus && Math.random() < axe.bonus;
   e.tmax = e.thp = Math.ceil(HP[e.type] * .6);
   e.pivot.rotation.y = P.h; // falls away from the lumberjack
   save(); updHud();
 }
-function refreshLoad() { stackLoad(sledLoad, 3, 1.5, .55); stackLoad(car.bed, 5, 2.2, .25); }
+function refreshLoad() {
+  stackLoad(sledLoad, 3, 1.5, .55);
+  stackLoad(car.bed, 5, 2.2, .25);
+  if (G.harvester) stackLoad(rig.bed,5,2,.19);
+}
 
 function sell(mult, at) {
+  if (at === TOWN && load.length === SLEDS[G.sled].v) advanceQuest('deliveries');
   const sum = load.reduce((a, t) => a + PRICE[t], 0) * mult;
   G.money += sum; G.earned += sum; load = [];
   float(V(at.x, 4.6, at.z), '+' + kr(sum) + (mult > 1 ? ' (dubbelt!)' : ''), '#f2c14e');
@@ -831,30 +1050,128 @@ function sell(mult, at) {
 }
 
 // ---------- car ----------
-function toggleCar() {
+function nearbyVehicle() {
+  const dist = v => Math.hypot(P.x - v.x, P.z - v.z);
+  let nearest=null;
+  for (const v of fleet()) if (dist(v)<(v===SKI?3.2:3.8) && (!nearest || dist(v)<dist(nearest))) nearest=v;
+  return nearest;
+}
+function toggleVehicle() {
   if (st !== 'play') return;
-  if (P.car) {
-    if (Math.abs(CAR.v) > 4) { say('Stanna bilen först'); return; }
-    const sx = Math.cos(CAR.h), sz = -Math.sin(CAR.h); // the driver's side
-    const free = (x, z) => walkable(x, z) && !solid(x, z, .7);
-    let nx = CAR.x + sx * 2, nz = CAR.z + sz * 2;
-    if (!free(nx, nz)) { nx = CAR.x - sx * 2; nz = CAR.z - sz * 2; }
-    if (!free(nx, nz)) { nx = CAR.x - Math.sin(CAR.h) * 3.4; nz = CAR.z - Math.cos(CAR.h) * 3.4; }
-    if (!walkable(nx, nz)) { nx = CAR.x; nz = CAR.z; }
-    P.car = false; CAR.v = 0; P.x = nx; P.z = nz; P.h = CAR.h; P.sx = P.x - Math.sin(P.h) * 2; P.sz = P.z - Math.cos(P.h) * 2;
-    PL.g.visible = sled.visible = ropeM.visible = true; car.driver.visible = false; car.beam.intensity = 0;
-    snd('door'); return;
+  if (vehicle) {
+    const v = vehicle;
+    if (RIG.job) { say('Vänta tills kranen är klar'); return; }
+    if (Math.abs(v.v) > (v === CAR ? 4 : 1)) { say('Stanna först'); return; }
+    const offset = v === SKI ? 1.45 : 2;
+    const exit = [Math.PI/2, -Math.PI/2, 0, Math.PI].map(angle => {
+      const d = Math.abs(angle) === Math.PI/2 ? offset : offset + 1.4;
+      return { x: v.x + Math.sin(v.h + angle)*d, z: v.z + Math.cos(v.h + angle)*d };
+    }).find(p => walkable(p.x,p.z) && !solid(p.x,p.z,.7) &&
+      fleet().every(other=>other===v || parkedDistance(other,p.x,p.z)>.45));
+    if (!exit) { say('Kör till en öppnare plats'); return; }
+    Object.assign(P, exit, { h: v.h, sx: exit.x - Math.sin(v.h)*2, sz: exit.z - Math.cos(v.h)*2 });
+    v.v = v.steer = 0;
+    SKI.slip = 0;
+    vehicle = null;
+  } else {
+    vehicle = nearbyVehicle();
+    if (!vehicle) { say('Gå närmare ett fordon'); return; }
+    const {x,z,h} = vehicle;
+    Object.assign(P, {x,z,h,moving:false,sx:x-Math.sin(h)*3,sz:z-Math.cos(h)*3});
+    cam.lastDrag = -10; cam.yaw = h + Math.PI; cam.pitch = Math.max(cam.pitch, .3);
+    snd('engine');
   }
-  if (Math.hypot(P.x - CAR.x, P.z - CAR.z) < 3.8) {
-    P.car = true; CAR.v = 0;
-    PL.g.visible = sled.visible = ropeM.visible = false; car.driver.visible = true; car.beam.intensity = 1.6;
-    cam.lastDrag = -10; cam.yaw = CAR.h + Math.PI; cam.pitch = Math.max(cam.pitch, .3);
-    snd('door'); snd('engine');
-  } else say('Gå fram till bilen först');
+  sled.visible = ropeM.visible = !vehicle || vehicle===SKI;
+  rig.bed.visible = vehicle===RIG;
+  car.bed.visible = vehicle === CAR;
+  car.beam.intensity = vehicle === CAR ? 1.6 : 0;
+  snd('door');
 }
 
 // ---------- Surnissen ----------
-const EVERY = 180, STAY = 5;
+const EVERY = 180, STAY = 9;
+const hideout = V(24,0,20);
+const den = new T.Group();
+den.position.copy(hideout);
+den.add(mesh(box(2.6,1.65,2),mat('#503553'),0,.82,0),
+  mesh(cone(2.35,1.25,4),SNOW,0,2.2,0),
+  mesh(box(.95,1.38,.1),mat('#281e32'),0,.69,-1.03));
+den.children[1].rotation.y = Math.PI/4;
+const loot = mesh(box(1.2,.65,.78),mat('#9855c5'),0,.34,-1.55);
+loot.add(mesh(box(.18,.68,.81),mat('#ffca58')),mesh(box(1.23,.14,.81),mat('#ffca58')));
+den.add(loot); scene.add(den);
+BLOCKS.push({ x:hideout.x,z:hideout.z,hx:1.3,hz:1 });
+
+const trail = new T.InstancedMesh(prG,new T.MeshBasicMaterial({color:'#9842ce'}),180);
+trail.frustumCulled = false; trail.visible = false; scene.add(trail);
+function markTrail() {
+  trail.visible=loot.visible=G.stash.length>0;
+  if (!trail.visible) return;
+  const step = new T.Object3D();
+  let x=P.x, z=P.z, count=0;
+  const route = [];
+  if (z < 12) route.push([2,12]);
+  route.push([hideout.x,hideout.z-1.6]);
+  for (const [tx,tz] of route) {
+    const h=Math.atan2(tx-x,tz-z), length=Math.hypot(tx-x,tz-z);
+    for (let d=.6; d<length && count<180; d+=.8) {
+      const side=count%2 ? .14 : -.14;
+      step.position.set(x+Math.sin(h)*d+Math.cos(h)*side,.04,z+Math.cos(h)*d-Math.sin(h)*side);
+      step.rotation.y=h; step.scale.setScalar(1.35); step.updateMatrix();
+      trail.setMatrixAt(count++,step.matrix);
+    }
+    x=tx; z=tz;
+  }
+  trail.count=count; trail.instanceMatrix.needsUpdate=true;
+}
+function stashTrees(items) {
+  G.stash.push(...items);
+  N.sack+=items.length; N.steal=1.5; N.acts++;
+  markTrail(); save();
+}
+function recoverTrees() {
+  if (vehicle || !G.stash.length || Math.hypot(P.x-hideout.x,P.z-hideout.z+1.55)>2.3) return;
+  const room=SLEDS[G.sled].v-load.length;
+  if (room<=0) return;
+  const items=G.stash.splice(0,room);
+  load.push(...items);
+  say('Tillbaka på släden: '+items.length,'#9fffc1');
+  snd('door');
+  if (!G.stash.length) markTrail();
+  save(); updHud(); refreshLoad();
+}
+
+const dog = new T.Group(), paws = [], fur=mat('#a75a24');
+{
+  const dark=mat('#30202a'), cream=mat('#ffe2b5');
+  dog.add(mesh(box(.43,.44,.82),fur,0,.52,0),mesh(box(.47,.44,.43),fur,0,.84,.38),
+    mesh(box(.3,.18,.25),cream,0,.78,.63),mesh(sph(.073),dark,0,.82,.76),
+    mesh(box(.49,.12,.17),mat('#db2637'),0,.66,.29));
+  for(const side of [-1,1]) {
+    dog.add(mesh(cone(.13,.3,4),dark,side*.16,1.16,.36),mesh(sph(.04),dark,side*.13,.91,.59));
+    for (const z of [-.27,.27]) {
+      const leg=limb(.13,.39,.14,cream,side*.15,.41,z);
+      paws.push(leg); dog.add(leg);
+    }
+  }
+}
+const tail=mesh(box(.12,.13,.48),fur,0,.7,-.53);
+tail.rotation.x=.65; dog.add(tail); dog.visible=false; scene.add(dog);
+const snare=mesh(new T.TorusGeometry(.78,.055,6,24),mat('#b657fc',{emissive:'#742293'}));
+snare.rotation.x=Math.PI/2; snare.visible=false; scene.add(snare);
+function animateGuard(time) {
+  dog.visible=!!G.dog && !vehicle;
+  if (dog.visible) {
+    const guarding=N.state==='here' && !N.barked;
+    const h=guarding ? Math.atan2(N.x-P.sx,N.z-P.sz) : sled.rotation.y;
+    dog.position.set(P.sx+Math.cos(h)*.95+Math.sin(h)*.7,0,P.sz-Math.sin(h)*.95+Math.cos(h)*.7);
+    dog.rotation.y=h;
+    tail.rotation.y=Math.sin(time*10)*.6;
+    paws.forEach((p,i)=>p.rotation.x=P.moving ? Math.sin(time*14)*((i===0||i===3) ? .5 : -.5) : 0);
+  }
+  snare.visible=N.caught>0 && N.state==='here';
+  if (snare.visible) snare.position.set(N.x,.35,N.z);
+}
 const N = { state: 'away', t: EVERY, x: 0, z: -60, h: 0, ph: 0, hp: 3, steal: 0, hurt: 0, sack: 0, goal: null, acts: 0, lt: 0, ex: 40 };
 const clock = t => { const c = Math.ceil(t); return `${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`; };
 function goAway(msg) { N.state = 'leave'; N.lt = 0; N.goal = null; if (msg) float(V(N.x, 2.4, N.z), msg, '#c9a0ff'); }
@@ -869,6 +1186,7 @@ function updateNisse(dt) {
     if (N.t <= 0) {
       if (!inForest(P.x, P.z)) { N.t = 20; return; } // he only haunts the forest
       N.state = 'here'; N.t = STAY; N.hp = 3; N.sack = 0; N.goal = null; N.acts = 0; N.steal = 1;
+      N.barked=false; N.tripped=false; N.caught=0; N.hurt=0;
       const side = Math.random() < .5 ? -1 : 1;
       N.x = side * (FOREST_X + 1); N.z = clamp(P.z + rnd(-6, 6), zoneMinZ() + 1, 22); N.ex = side * 40;
       NI.g.visible = true;
@@ -883,11 +1201,12 @@ function updateNisse(dt) {
     N.t -= dt; hud('n', `HÄR! ${Math.ceil(Math.max(0, N.t))} s kvar`);
     if (N.t <= 0) goAway('Jag kommer tillbaka!');
     else if (!inForest(P.x, P.z)) goAway('Äsch, du åkte iväg!');
+    if (N.state==='here' && N.caught>0) { N.caught=Math.max(0,N.caught-dt); return; }
   }
   let tx, tz, speed;
   if (N.state === 'leave') { hud('n', 'smiter iväg'); tx = N.ex; tz = N.z; speed = 9; }
   else {
-    const sledNear = load.length && !P.car && Math.hypot(P.sx - N.x, P.sz - N.z) < 14;
+    const sledNear = load.length && !vehicle && Math.hypot(P.sx - N.x, P.sz - N.z) < 32;
     if (sledNear) { tx = P.sx; tz = P.sz; N.goal = null; }
     else {
       if (!N.goal || !N.goal.e || N.goal.e.state !== 'stand') {
@@ -897,7 +1216,7 @@ function updateNisse(dt) {
       }
       if (N.goal) { tx = N.goal.x + (N.x < N.goal.x ? -1 : 1); tz = N.goal.z; } else { tx = P.x; tz = P.z; }
     }
-    speed = N.hurt > 0 ? 1.5 : 5;
+    speed = N.hurt > 0 ? 0 : 5;
   }
   const dx = tx - N.x, dz = tz - N.z, d = Math.hypot(dx, dz);
   if (d > .05) { const s = Math.min(d, speed * dt); N.x += dx / d * s; N.z += dz / d * s; N.ph += s * 3; N.h = Math.atan2(dx, dz); }
@@ -906,10 +1225,22 @@ function updateNisse(dt) {
     if (Math.abs(N.x) > 36 || N.lt > 4) { N.state = 'away'; N.t = EVERY; NI.g.visible = false; }
     return;
   }
-  if (N.steal > 0 || N.hurt > 0) return;
-  if (load.length && !P.car && Math.hypot(P.sx - N.x, P.sz - N.z) < 1.3) {
+  if (N.hurt > 0) return;
+  const distance = Math.hypot(P.sx-N.x,P.sz-N.z);
+  if (load.length && !vehicle && G.dog && !N.barked && distance<3.5) {
+    N.barked=true; N.hurt=1.6; N.steal=1.6;
+    N.hp=Math.max(1,N.hp-1);
+    float(V(N.x,2.5,N.z),'Voff! Vakthunden rycker in!','#ffdc86');
+    snd('bark'); return;
+  }
+  if (load.length && !vehicle && G.trap && !N.tripped && distance<2) {
+    N.tripped=true; N.caught=3; N.t=Math.max(3,N.t);
+    float(V(N.x,2.5,N.z),'Fast i fällan!','#e4bcff'); snd('door'); return;
+  }
+  if (N.steal > 0) return;
+  if (load.length && !vehicle && distance < 1.3) {
     const n = Math.min(load.length, 2);
-    load.splice(-n, n); N.sack += n; N.steal = 1.5; N.acts++;
+    stashTrees(load.splice(-n, n));
     float(V(N.x, 2.4, N.z), `Tog ${n} från släden!`, '#ff9aa5'); snd('steal'); updHud(); refreshLoad();
     if (N.acts >= 3) goAway('Hihi, det räcker för idag!');
     return;
@@ -917,7 +1248,8 @@ function updateNisse(dt) {
   const s = N.goal;
   if (s && s.e && s.e.state === 'stand' && Math.hypot(s.x - N.x, s.z - N.z) < 1.5) {
     burst(V(s.x, 2.5, s.z), 40, 'snow', 2, 2);
-    removeTree(s); s.stump = 1.6; N.sack++; N.steal = 1.5; N.goal = null; N.acts++;
+    stashTrees([s.e.type]);
+    removeTree(s); s.stump = 1.6; N.goal = null;
     float(V(N.x, 2.4, N.z), 'Min gran nu!', '#ff9aa5'); snd('steal');
     if (N.acts >= 3) goAway('Hihi, det räcker för idag!');
   }
@@ -925,13 +1257,14 @@ function updateNisse(dt) {
 function hitNisse(force) {
   if (N.state !== 'here') return false;
   if (!force && Math.hypot(N.x - P.x, N.z - P.z) > 2.6) return false;
-  const dir = force ? CAR.h : Math.atan2(N.x - P.x, N.z - P.z);
+  const dir = force ? vehicle.h : Math.atan2(N.x - P.x, N.z - P.z);
   if (!force) P.h = dir;
   N.hp = force ? 0 : N.hp - 1; N.hurt = .7;
-  N.x += Math.sin(dir) * 1.2; N.z += Math.cos(dir) * 1.2;
+  if (!N.caught) { N.x += Math.sin(dir) * 1.2; N.z += Math.cos(dir) * 1.2; }
   burst(V(N.x, 1, N.z), 14, 'snow', 1, 2); snd('hit');
   if (N.hp > 0) { float(V(N.x, 2.4, N.z), N.hp === 2 ? 'Aj! Sluta!' : 'AJ! Okej, okej!'); return true; }
   const reward = 100 * (G.zone + 1) + N.sack * 40;
+  advanceQuest('wins');
   G.money += reward; G.earned += reward;
   float(V(N.x, 2.8, N.z), `Surnissen flydde! +${kr(reward)}`, '#f2c14e');
   burst(V(N.x, 1.4, N.z), 30, 'coin', 1.2, 5);
@@ -947,15 +1280,27 @@ function updHud() {
   hud('a', AXES[G.axe].n);
   hud('f', G.felled.toLocaleString('sv-SE'));
 }
+function axeInfo(axe) {
+  let text = `${axe.n} · ${axe.dmg} i skada per hugg`;
+  if (axe.bonus) text += ` · ${axe.bonus * 100} % chans till en extra gran om den ryms`;
+  if (axe.autoTrim) text += ' · Kvistar automatiskt';
+  return text;
+}
 const SHOP = [
-  { id: 'axe', t: 'Yxa', list: AXES, now: l => `${l.n}: ${l.dmg} i skada per hugg`, next: l => `${l.n}: ${l.dmg} i skada` },
+  { id: 'harvester', t: 'Skördare', list: [{},{c:12000}], now: l => l.c ? 'Parkerad till höger om startplatsen' : 'Ingen skogsmaskin', next: () => 'Fäller, kvistar och lastar inom 7 m när du stannar' },
+  { id: 'trap', t: 'Nissefälla', list: [{},{c:750}], now: l => l.c ? 'Fångar nissen i 3 sekunder' : 'Ingen fälla', next: () => 'Fångar nissen vid lastad släde en gång per besök' },
+  { id: 'dog', t: 'Vakthund', list: [{},{c:1500}], now: l => l.c ? 'Vaktar din släde' : 'Ingen vakthund', next: () => 'Stoppar nissen och tar ett hjärta vid första anfallet mot lasten' },
+  { id: 'axe', t: 'Yxa', list: AXES, now: axeInfo, next: axeInfo },
   { id: 'sled', t: 'Släde', list: SLEDS, now: l => `Rymmer ${l.v} granar`, next: l => `Rymmer ${l.v} granar` },
   { id: 'boots', t: 'Kängor', list: BOOTS, now: l => `Gångfart ${Math.round(l.v * 100)} %`, next: l => `Gångfart ${Math.round(l.v * 100)} %` },
   { id: 'grow', t: 'Gödsel', list: GROW, now: l => `Granar växer upp på ${l.v} s`, next: l => `Växer upp på ${l.v} s` },
-  { id: 'zone', t: 'Skogsmark', list: ZONES, now: l => `Du har tillgång till ${l.n}`, next: l => `Lås upp ${l.n}` }
+  { id: 'zone', t: 'Skogsmark', list: ZONES, now: l => `Du har tillgång till ${l.n}`, next: l => `Lås upp ${l.n}` + (l.minZ === FOREST_END ? ' med isgranar värda ' + kr(PRICE.is) : '') }
 ];
 const canBuy = () => SHOP.some(it => { const nx = it.list[G[it.id] + 1]; return nx && G.money >= nx.c; });
 function renderShop() {
+  $('quests').innerHTML = quests.map(([key, title, goal, reward]) =>
+    `<div class="stats"><span>${title} · ${Math.min(G[key], goal)}/${goal}</span><b>${G[key] >= goal ? '✓ Klart' : '+' + kr(reward)}</b></div>`
+  ).join('');
   $('shop').innerHTML = SHOP.map(it => {
     const lv = G[it.id], cur = it.list[lv], nx = it.list[lv + 1];
     return `<div class="item${nx ? '' : ' max'}"><h3>${it.t}</h3><p class="now">${it.now(cur)}</p>` +
@@ -980,9 +1325,11 @@ $('reset').addEventListener('click', () => {
   const b = $('reset');
   if (!resetArm) { resetArm = setTimeout(() => { resetArm = 0; b.classList.remove('sure'); b.textContent = 'Börja om från början'; }, 4000); b.classList.add('sure'); b.textContent = 'Säker? Klicka igen'; return; }
   clearTimeout(resetArm); resetArm = 0; b.classList.remove('sure'); b.textContent = 'Börja om från början';
-  Object.assign(G, { money: 0, axe: 0, sled: 0, boots: 0, grow: 0, zone: 0, felled: 0, earned: 0, clock: 8, day: 1 }); load = [];
+  Object.assign(G, initial, { dog:0, trap:0, stash:[], harvester:0 }); load = []; markTrail();
+  Object.assign(RIG,RIG_HOME,{v:0,steer:0,auto:true,job:null,spin:0});
   spots.forEach(s => { removeTree(s); s.stump = 0; newTree(s, true); });
   Object.assign(N, { state: 'away', t: EVERY }); NI.g.visible = false;
+  Object.assign(SKI, SKI_HOME, { v: 0, steer: 0, slip: 0 });
   Object.assign(CAR, CAR_HOME, { v: 0, steer: 0 });
   save(); updHud(); renderShop(); refreshLoad(); showFences(); setAxeColor();
 });
@@ -1027,6 +1374,12 @@ function applySky() {
   scene.background.copy(C_NIGHT.bg).lerp(C_DAY.bg, d).lerp(C_DUSK, dusk * .35);
   scene.fog.color.copy(C_NIGHT.fog).lerp(C_DAY.fog, d).lerp(C_DUSK, dusk * .25);
   scene.fog.density = lerp(.016, .009, d);
+  const frost = clamp((FROST_EDGE + 5 - P.z) / 14, 0, 1);
+  scene.fog.color.lerp(frostFog, frost * (.12 + .28 * d));
+  scene.fog.density += .003 * frost;
+  snowfall.material.size = .09 + .045 * frost;
+  aurora.opacity = frost * (1 - d) * .85;
+  northernLights.visible = aurora.opacity > .01;
   hemi.color.copy(C_NIGHT.sky).lerp(C_DAY.sky, d); hemi.groundColor.copy(C_NIGHT.gnd).lerp(C_DAY.gnd, d); hemi.intensity = lerp(.5, .55, d);
   moon.color.copy(C_NIGHT.lt).lerp(C_DAY.lt, d).lerp(C_DUSK, dusk * .5); moon.intensity = lerp(.72, .8, d);
   starsM.opacity = 1 - d;
@@ -1072,22 +1425,33 @@ function update(dt, time) {
         e.landed = true; shake = .25;
         for (let k = 1; k < 6; k++) burst(V(s.x + Math.sin(e.pivot.rotation.y) * k * e.H * .17, .3, s.z + Math.cos(e.pivot.rotation.y) * k * e.H * .17), 8, 'snow', 1, 2);
       }
-      if (e.fall > 1.1) e.state = 'down'; // it stays on the ground until you trim it and load it
+      if (e.fall > 1.1) {
+        e.state = e.autoTrim ? 'log' : 'down';
+        if (e.autoTrim) {
+          e.thp = 0;
+          trimLook(e);
+          float(midOf(s, 2), 'Automatiskt kvistad!', '#9fffc1');
+        }
+      }
     }
   });
   if (st === 'play') {
-    if (P.car) driveCar(dt); else walk(dt);
+    if (vehicle === RIG) driveHarvester(dt);
+    else if (vehicle === SKI) driveSnowmobile(dt);
+    else if (vehicle === CAR) driveCar(dt);
+    else walk(dt);
     if (load.length && Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < 3.4) sell(1, MARKET);
-    if (load.length && Math.hypot(P.x - TOWN.x, P.z - TOWN.z) < (P.car ? 6 : 3.4)) sell(2, TOWN);
-    const atDoor = !P.car && Math.hypot(P.x - DOOR.x, P.z - DOOR.z) < 1.3;
+    if (load.length && Math.hypot(P.x - TOWN.x, P.z - TOWN.z) < (vehicle ? 6 : 3.4)) sell(2, TOWN);
+    const atDoor = !vehicle && Math.hypot(P.x - DOOR.x, P.z - DOOR.z) < 1.3;
     if (atDoor && !P.atDoor) openShop();
     P.atDoor = atDoor;
-    const atHome = !P.car && Math.hypot(P.x - HDOOR.x, P.z - HDOOR.z) < 1.3;
+    const atHome = !vehicle && Math.hypot(P.x - HDOOR.x, P.z - HDOOR.z) < 1.3;
     if (atHome && !P.atHome) goSleep();
     P.atHome = atHome;
   }
   P.swing = Math.max(0, P.swing - dt / .3); P.cd = Math.max(0, P.cd - dt);
   updateNisse(dt);
+  if (st === 'play' && N.state !== 'here') recoverTrees();
   for (let i = 0; i < PN; i++) {
     if (pLife[i] <= 0) { if (pPos[i * 3 + 1] > -50) pPos[i * 3 + 1] = -99; continue; }
     pLife[i] -= dt; pVel[i * 3 + 1] -= 9 * dt;
@@ -1128,7 +1492,7 @@ function walk(dt) {
     vx = vx / len * speed * k; vz = vz / len * speed * k;
     const ox = P.x, oz = P.z;
     const hit = tryMove(P, vx * dt, vz * dt, .5);
-    if (hit && G.zone < 2 && P.z < zoneMinZ() + .6 && vz < 0 && Math.abs(P.x) < FOREST_X && !P.lockSaid) { P.lockSaid = 2.5; say('Lås upp ' + ZONES[G.zone + 1].n + ' i butiken'); }
+    if (hit && G.zone < ZONES.length - 1 && P.z < zoneMinZ() + .6 && vz < 0 && Math.abs(P.x) < FOREST_X && !P.lockSaid) { P.lockSaid = 2.5; say('Lås upp ' + ZONES[G.zone + 1].n + ' i butiken'); }
     const moved = Math.hypot(P.x - ox, P.z - oz);
     const th = Math.atan2(vx, vz); let dh = th - P.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); P.h += dh * Math.min(1, dt * 12);
     if (moved > .001) {
@@ -1141,6 +1505,108 @@ function walk(dt) {
   // the sled trails behind on its rope
   const dx = P.x - P.sx, dz = P.z - P.sz, d = Math.hypot(dx, dz);
   if (d > 2) { P.sx += dx / d * (d - 2); P.sz += dz / d * (d - 2); }
+}
+
+const folded=V(1.62,2.1,.4);
+function driveHarvester(dt) {
+  const [mx,my]=input(), v=RIG;
+  if (!v.job) {
+    const target=my*(my>0?9:4);
+    v.v+=clamp(target-v.v,-7*dt,7*dt);
+    v.steer=lerp(v.steer,-mx,Math.min(1,dt*5));
+    v.h+=v.steer*clamp(v.v/3,-1,1)*dt*1.1;
+    const x=v.x,z=v.z;
+    tryMove(v,Math.sin(v.h)*v.v*dt,Math.cos(v.h)*v.v*dt,1.35);
+    const moved=Math.hypot(v.x-x,v.z-z);
+    v.spin+=Math.sign(v.v)*moved/.62;
+    if (moved<Math.abs(v.v)*dt*.25) v.v*=.4;
+    P.x=v.x;P.z=v.z;P.h=v.h;
+    if (my || v.v || !v.auto || load.length>=SLEDS[G.sled].v) return;
+    let best=null, nearest=7;
+    for (const s of spots) {
+      if (s.zone>G.zone || !s.e || s.e.state!=='stand') continue;
+      const d=Math.hypot(s.x-v.x,s.z-v.z);
+      if (d<=nearest) {nearest=d;best=s;}
+    }
+    if (!best) return;
+    // Reserve the tree so the elf cannot take it mid-lift.
+    best.e.state='cutting';
+    const tip=V(best.x-v.x,.62,best.z-v.z).applyAxisAngle(V(0,1,0),-v.h);
+    v.job={s:best,tip,t:0,cut:false};
+  }
+  const job=v.job, s=job.s, e=s.e;
+  job.t+=dt;
+  if (!job.cut && job.t>=.85) {
+    job.cut=true; snd('chop');
+    burst(V(s.x,.5,s.z),26,'chip',1.2,3);
+    burst(V(s.x,2,s.z),20,'snow',1,2);
+  }
+  if (job.t>=2.6) {
+    load.push(e.type); advanceQuest('felled');
+    if (e.type==='guld') advanceQuest('goldLoaded');
+    if (e.type==='is') advanceQuest('iceLoaded');
+    float(V(P.x,4,P.z),'+1 '+NAME[e.type],'#ffe29a');
+    removeTree(s); s.stump=1.8; v.job=null;
+    snd('door');save();updHud();refreshLoad();
+  }
+}
+function animateHarvester() {
+  rig.g.visible=!!G.harvester;
+  if (!rig.g.visible) return;
+  rig.g.position.set(RIG.x,0,RIG.z);rig.g.rotation.y=RIG.h;
+  rig.driver.visible=vehicle===RIG && !cam.fp;
+  rig.wheels.forEach(w=>w.rotation.x=RIG.spin);
+  const job=RIG.job;
+  if (!job) {rig.pose(folded,false);return;}
+  const {s,t,tip}=job, e=s.e;
+  const reach=smooth(t/.85), lift=smooth((t-.85)/.62), swing=smooth((t-1.42)/.73), drop=smooth((t-2.15)/.45);
+  const height=1.61+Math.floor(load.length/5)*.3;
+  const dest=V((load.length%5-2)*.36,height,-1.34);
+  const hand=folded.clone().lerp(tip,reach);
+  hand.lerp(dest,swing);
+  hand.y=lerp(lerp(hand.y,4.2,lift),height+.24,drop);
+  rig.pose(hand,job.cut);
+  if (!job.cut) return;
+  s.stumpMesh.visible=true;
+  const center=hand.clone().applyAxisAngle(V(0,1,0),RIG.h);
+  e.pivot.position.set(RIG.x+center.x,hand.y-.62+.38*lift-.24*drop,RIG.z+center.z);
+  e.pivot.rotation.y=RIG.h;
+  e.tree.rotation.x=lift*Math.PI/2;
+  const scale=lerp(1,2/e.H,lift);
+  e.tree.scale.set(scale*(1-.5*lift),scale,scale*(1-.5*lift));
+  e.tree.position.z=-lift;
+  e.tree.children.forEach(c=>{ if(c.material===SNOW) c.visible=lift<.4; });
+}
+
+function driveSnowmobile(dt) {
+  const [mx, my] = input();
+  const v = SKI;
+  const braking = my * v.v < 0;
+  const target = my * (my > 0 ? 16 : 5);
+  const rate = braking ? 24 : my ? 15 : 8;
+  v.v += clamp(target - v.v, -rate * dt, rate * dt);
+  v.steer = lerp(v.steer, -mx, Math.min(1, dt * 10));
+  const turn = v.steer * clamp(v.v / 3, -1, 1) * (2.65 - .06 * Math.abs(v.v));
+  v.h += turn * dt;
+  // The track slides outward in a fast turn and regains grip as speed drops.
+  v.slip = lerp(v.slip, -turn * v.v * .13, 1 - Math.exp(-6 * dt));
+  const fx = Math.sin(v.h), fz = Math.cos(v.h);
+  const ox = v.x, oz = v.z;
+  tryMove(v, (fx*v.v + fz*v.slip)*dt, (fz*v.v - fx*v.slip)*dt, .72);
+  const moved = Math.hypot(v.x-ox,v.z-oz);
+  if (moved < Math.abs(v.v)*dt*.3) { v.v *= .35; v.slip = 0; }
+  P.x = v.x; P.z = v.z; P.h = v.h;
+  const hx = v.x - fx*1.2, hz = v.z - fz*1.2;
+  const angle = Math.atan2(hx-P.sx,hz-P.sz) - v.h;
+  const tow = v.h + clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-.8,.8);
+  P.sx = hx - Math.sin(tow)*1.8; P.sz = hz - Math.cos(tow)*1.8;
+  stepAcc += moved;
+  if (stepAcc > .42) {
+    stepAcc = 0;
+    print(hx,hz,v.h,1.9);
+    if (Math.abs(v.v)>3) burst(V(hx,.23,hz),4,'snow',.45,1.2);
+  }
+  if (N.state === 'here' && Math.abs(v.v)>5 && Math.hypot(N.x-v.x,N.z-v.z)<1.55) hitNisse(true);
 }
 
 function driveCar(dt) {
@@ -1174,12 +1640,21 @@ function animate(time) {
   let arm = -.25 + a * .5;
   if (P.swing > 0) { const u = 1 - P.swing; arm = u < .3 ? lerp(-.3, -3.1, u / .3) : u < .55 ? lerp(-3.1, -1.1, (u - .3) / .25) : lerp(-1.1, -.4, (u - .55) / .45); }
   PL.armR.rotation.x = arm;
+  animateHarvester();
+  skoter.g.position.set(SKI.x,0,SKI.z);
+  skoter.g.rotation.y = SKI.h;
+  skoter.rider.visible = vehicle === SKI && !cam.fp;
+  skoter.rider.rotation.z = -.25 * SKI.steer * Math.abs(SKI.v)/16;
+  skoter.bars.rotation.y = SKI.steer * .4;
+  skoter.skis.forEach(s => s.rotation.y = SKI.steer * .4);
+  const hitch = vehicle === SKI ? 1.2 : .2;
   sled.position.set(P.sx, 0, P.sz); sled.rotation.y = Math.atan2(P.x - P.sx, P.z - P.sz);
-  ropeM.geometry.setFromPoints([V(P.sx + Math.sin(sled.rotation.y) * .9, .4, P.sz + Math.cos(sled.rotation.y) * .9), V(P.x - Math.sin(P.h) * .2, .9, P.z - Math.cos(P.h) * .2)]);
+  animateGuard(time);
+  ropeM.geometry.setFromPoints([V(P.sx + Math.sin(sled.rotation.y) * .9, .4, P.sz + Math.cos(sled.rotation.y) * .9), V(P.x - Math.sin(P.h) * hitch, vehicle === SKI ? .4 : .9, P.z - Math.cos(P.h) * hitch)]);
   car.g.position.set(CAR.x, 0, CAR.z); car.g.rotation.y = CAR.h;
   car.wheels.forEach((w, i) => { w.spin.rotation.x = CAR.wheel; if (i < 2) w.w.rotation.y = CAR.steer * .4; });
   car.sw.rotation.z = -CAR.steer * 1.8; // the steering wheel turns with the front wheels
-  car.sw.children.slice(-2).forEach(m => { m.visible = P.car; });
+  car.sw.children.slice(-2).forEach(m => { m.visible = vehicle === CAR; });
   if (NI.g.visible) {
     NI.g.position.set(N.x, N.hurt > 0 ? Math.abs(Math.sin(N.hurt * 20)) * .2 : 0, N.z); NI.g.rotation.y = N.h;
     const s = Math.sin(N.ph); NI.legs[0].rotation.x = s * .8; NI.legs[1].rotation.x = -s * .8; NI.arm.rotation.x = -1.2 + Math.sin(N.ph * .7) * .4;
@@ -1188,25 +1663,27 @@ function animate(time) {
   applySky();
   snowfall.position.set(Math.round(P.x / 10) * 10, 0, Math.round(P.z / 10) * 10);
   // orbit camera; behind the car it drifts back after you let go
-  if (P.car && time - cam.lastDrag > 1.2 && Math.abs(CAR.v) > .3) {
-    let d = CAR.h + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * .08;
+  if (vehicle && time - cam.lastDrag > 1.2 && Math.abs(vehicle.v) > .3) {
+    let d = vehicle.h + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * .08;
   }
-  PL.g.visible = !P.car && !cam.fp;
-  car.driver.visible = P.car && !cam.fp;
-  fpAxe.visible = cam.fp && !P.car;
-  const fov = (cam.fp && P.car ? 72 : 55) * (camera.aspect < 1 ? 1.2 : 1); // taller view on a phone held upright // a wider view from the driver's seat, so both mirrors fit
+  PL.g.visible = !vehicle && !cam.fp;
+  car.driver.visible = vehicle === CAR && !cam.fp;
+  fpAxe.visible = cam.fp && !vehicle;
+  const fov = (cam.fp && vehicle ? 72 : 55) * (camera.aspect < 1 ? 1.2 : 1); // taller view on a phone held upright // a wider view from the driver's seat, so both mirrors fit
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (cam.fp) { // first person: eyes in the lumberjack's head, or in the driver's seat
     const lp = .38 - cam.pitch, dir = V(-Math.sin(cam.yaw) * Math.cos(lp), Math.sin(lp), -Math.cos(cam.yaw) * Math.cos(lp));
-    if (P.car) { const o = V(-.4, 1.74, .38).applyAxisAngle(V(0, 1, 0), CAR.h); camera.position.set(CAR.x + o.x, o.y, CAR.z + o.z); }
+    if (vehicle === RIG) camera.position.set(P.x+Math.sin(P.h)*1.44,2.62,P.z+Math.cos(P.h)*1.44);
+    else if (vehicle === SKI) camera.position.set(P.x - Math.sin(P.h)*.23,1.78,P.z - Math.cos(P.h)*.23);
+    else if (vehicle === CAR) { const o = V(-.4, 1.74, .38).applyAxisAngle(V(0, 1, 0), CAR.h); camera.position.set(CAR.x + o.x, o.y, CAR.z + o.z); }
     else camera.position.set(P.x, 1.7 + (P.moving ? Math.abs(Math.cos(P.ph)) * .06 : 0), P.z);
     if (shake > 0) camera.position.add(V(rnd(-1, 1) * shake * .15, rnd(-1, 1) * shake * .1, 0));
     camera.lookAt(camera.position.clone().add(dir));
     const u = 1 - P.swing, sw = P.swing > 0 ? (u < .3 ? lerp(0, .9, u / .3) : u < .55 ? lerp(.9, -1.3, (u - .3) / .25) : lerp(-1.3, 0, (u - .55) / .45)) : 0;
     fpAxe.rotation.x = sw; fpAxe.position.y = -.42 + (P.moving ? Math.sin(P.ph * 2) * .02 : 0);
   } else {
-    const dist = P.car ? Math.max(cam.dist, 11) : cam.dist;
-    const tgt = V(P.x, P.car ? 1.6 : 1.4, P.z);
+    const dist = vehicle ? Math.max(cam.dist, vehicle===RIG ? 14 : vehicle === SKI ? 8 : 11) : cam.dist;
+    const tgt = V(P.x, vehicle===RIG ? 2 : vehicle ? 1.6 : 1.4, P.z);
     camera.position.set(tgt.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist, tgt.y + Math.sin(cam.pitch) * dist, tgt.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist);
     if (shake > 0) camera.position.add(V(rnd(-1, 1) * shake * .4, rnd(-1, 1) * shake * .3, 0));
     camera.lookAt(tgt);
@@ -1230,13 +1707,13 @@ const SPD_MAX = 80, spdAng = k => -120 + 240 * clamp(k / SPD_MAX, 0, 1);
 }
 let spdShown = 0;
 function speedo(dt) {
-  const on = st === 'play' && P.car;
+  const on = st === 'play' && !!vehicle;
   if ($('speedo').hidden === on) $('speedo').hidden = !on;
   if (!on) { spdShown = 0; return; }
-  const kmh = Math.abs(CAR.v) * 3.6;
+  const kmh = Math.abs(vehicle.v) * 3.6;
   spdShown += (kmh - spdShown) * Math.min(1, dt * 10);
   $('needle').setAttribute('transform', `rotate(${spdAng(spdShown).toFixed(1)} 60 60)`);
-  const txt = String(Math.round(kmh)), g = CAR.v < -.3 ? 'R' : Math.abs(CAR.v) < .3 ? 'N' : 'D';
+  const txt = String(Math.round(kmh)), g = vehicle.v < -.3 ? 'R' : Math.abs(vehicle.v) < .3 ? 'N' : 'D';
   if ($('spdV').textContent !== txt) $('spdV').textContent = txt;
   if ($('spdG').textContent !== g) { $('spdG').textContent = g; $('spdG').setAttribute('fill', g === 'R' ? '#ff6b7d' : g === 'N' ? '#cfd8e4' : '#7ed957'); }
 }
@@ -1254,22 +1731,43 @@ function overlays(dt) {
   const hb = trim || !!(le && le.state === 'stand' && le.hp < le.max);
   const bar = anchor('hp', 'hp', null, trim ? midOf(lastHit, 1.5) : hb ? V(lastHit.x, le.H + .4, lastHit.z) : V(), hb);
   if (hb) { if (!bar.firstChild) bar.appendChild(document.createElement('i')); const f = trim ? le.thp / le.tmax : le.hp / le.max; bar.firstChild.style.width = f * 100 + '%'; bar.firstChild.style.background = f > .4 ? '#7ed957' : '#ff6b5e'; }
-  const ly = play && !P.car ? nearestLying(3.5) : null;
+  const ly = play && !vehicle ? nearestLying(3.5) : null;
   anchor('lie', 'bub', ly ? (ly.e.state === 'down' ? 'Hugg av grenarna' : load.length >= SLEDS[G.sled].v ? 'Släden är full' : 'Klicka: lasta på släden') : '', ly ? midOf(ly, 1.4) : V(), !!ly);
   anchor('sellF', 'bub', 'Sälj här!', V(MARKET.x, 4.8, MARKET.z), play && load.length >= SLEDS[G.sled].v);
   anchor('sellT', 'bub', 'Sälj här för dubbelt!', V(TOWN.x, 4.8, TOWN.z), play && load.length > 0);
   anchor('home', 'bub', isNight() ? 'Sov här' : 'Ditt hus', V(HOME.x + 3.6, 3.6, HOME.z), play && (isNight() || Math.hypot(P.x - HOME.x, P.z - HOME.z) < 14));
   anchor('bang', 'bang', '!', V(SHOPB.x + 2.5, 5.4, SHOPB.z), play && canBuy());
   anchor('nhp', 'bub', '♥'.repeat(Math.max(0, N.hp)), V(N.x, 2.5, N.z), play && N.state === 'here');
+  const cacheHint = N.state==='here' ? 'Vänta tills nissen flyr' : vehicle ? 'Kliv av för att hämta' : load.length>=SLEDS[G.sled].v ? 'Släden är full' : 'Gå till kistan';
+  anchor('stash','bub','Gömställe · '+G.stash.length+' kvar · '+cacheHint,V(hideout.x,3,hideout.z),
+    play && G.stash.length>0 && Math.hypot(P.x-hideout.x,P.z-hideout.z)<18);
+  const touch = $('stage').classList.contains('coarse');
+  const near = vehicle || nearbyVehicle();
+  const button = vehicle ? 'Kliv av' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
+  const action = vehicle===RIG ? (RIG.auto ? 'Pausa' : 'Skörda') : 'Hugg';
+  if ($('tChop').textContent!==action) $('tChop').textContent=action;
+  if ($('tE').textContent !== button) $('tE').textContent = button;
   let h = '';
   if (play) {
     if (!document.hasFocus() && !$('stage').classList.contains('coarse')) h = 'Klicka i spelet för att styra med W A S D';
-    else if (P.car) h = Math.abs(CAR.v) < 1 ? 'W: gasa · S: bromsa och backa · A/D: sväng · E: kliv ur' : (load.length && P.x < 90 ? 'Kör längs vägen till staden för att sälja för dubbelt pris' : '');
-    else if (Math.hypot(P.x - CAR.x, P.z - CAR.z) < 3.8) h = 'Tryck E för att köra bilen';
+    else if (vehicle===RIG) {
+      const control=touch ? action : 'Mellanslag';
+      if (RIG.job) h='Skördar '+NAME[RIG.job.s.e.type].toLowerCase()+' · '+Math.floor(100*RIG.job.t/2.6)+' %';
+      else if (load.length>=SLEDS[G.sled].v) h='Full last · Kör till marknaden';
+      else h=RIG.auto ? 'Stanna inom 7 m från en gran · '+control+' för paus' : 'Pausad · '+control+' för att skörda';
+    }
+    else if (vehicle) {
+      if (Math.abs(vehicle.v) < 1) h = touch ? 'Styr med spaken · Kliv av när du står still' : 'W: gasa · S: bromsa och backa · A/D: sväng · E: kliv av';
+      else if (load.length && P.x < 90) h = 'Kör längs vägen till staden för att sälja för dubbelt pris';
+    }
+    else if (near) h = (touch ? 'Tryck på ' + button : 'Tryck E') + ' för att köra ' + (near===RIG ? 'skördaren' : near === SKI ? 'snöskotern' : 'bilen');
     else if (isNight()) h = 'Det är natt. Gå in i ditt röda hus och sov till morgonen';
   }
   if ($('hint').textContent !== h) $('hint').textContent = h;
-  const bn = (play && !isNight() && (N.state === 'here' ? `Surnissen saboterar! Hugg honom (${Math.ceil(Math.max(0, N.t))} s)` : N.state === 'away' && N.t <= 10 ? `Surnissen kommer om ${Math.ceil(N.t)} s!` : '')) || '';
+  let bn = '';
+  if (play && N.state==='here') bn=N.caught>0 ? 'Fångad! Hugg nu · '+Math.ceil(N.caught)+' s' : 'Surnissen är här · '+Math.ceil(N.t)+' s';
+  else if (play && !isNight() && N.state==='away' && N.t<=10) bn='Surnissen kommer om '+Math.ceil(N.t)+' s!';
+  else if (play && G.stash.length && N.state==='leave') bn='Följ de lila spåren till gömstället!';
   if ($('banner').textContent !== bn) $('banner').textContent = bn;
 }
 
@@ -1278,7 +1776,7 @@ function loop(ts) {
   const t = ts / 1000, dt = Math.min(.05, t - (last || t)); last = t;
   update(dt, t); animate(t);
   renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
-  if (++mirrorTick % (MOBILE ? 4 : 2) === 0 && (MOBILE ? P.car : camera.position.distanceTo(car.g.position) < 45)) { // mirrors only when the car is close
+  if (++mirrorTick % (MOBILE ? 4 : 2) === 0 && (MOBILE ? vehicle === CAR : camera.position.distanceTo(car.g.position) < 45)) { // mirrors only when the car is close
     car.mirrors.forEach(m => { renderer.setRenderTarget(m.rt); renderer.render(scene, m.mc); });
     renderer.setRenderTarget(null);
   }
@@ -1319,7 +1817,7 @@ document.addEventListener('keydown', ev => {
   if (k === 'm') toggleMute();
   if (st !== 'play') { if (k === ' ' && !$('start').hidden) { ev.preventDefault(); start(); } return; }
   if ([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) ev.preventDefault();
-  if (k === 'e' && !ev.repeat) { toggleCar(); return; }
+  if (k === 'e' && !ev.repeat) { toggleVehicle(); return; }
   if (k === 'v' && !ev.repeat) { toggleView(); return; }
   if ((k === ' ' || k === 'j') && !ev.repeat) chop();
   keys.add(k);
@@ -1354,7 +1852,7 @@ jEl.addEventListener('pointermove', ev => { if (ev.pointerId === joy.id) joyMove
 const joyEnd = ev => { if (ev.pointerId !== joy.id) return; joy.on = false; joy.x = joy.y = 0; joy.id = null; knob.style.transform = ''; };
 jEl.addEventListener('pointerup', joyEnd); jEl.addEventListener('pointercancel', joyEnd);
 $('tChop').addEventListener('click', () => chop());
-$('tE').addEventListener('click', () => toggleCar());
+$('tE').addEventListener('click', () => toggleVehicle());
 $('tV').addEventListener('click', () => toggleView());
 
 function toggleMute() {
@@ -1371,10 +1869,13 @@ $('go').addEventListener('click', start);
 let booted = false;
 function bootGame(d) {
   if (booted) return; booted = true;
-  if (d && Array.isArray(d.load)) load = d.load;
+  if (d && Array.isArray(d.load)) load = restoreLoad(d.load);
   if (d && d.P) Object.assign(P, d.P);
   if (d && d.CAR) Object.assign(CAR, d.CAR);
   if (G.felled > 0) $('go').textContent = 'Fortsätt hugga';
+  car.bed.visible = false;
+  rig.bed.visible = false;
+  markTrail();
   showFences(); setAxeColor(); updHud(); renderShop(); refreshLoad();
   $('load').hidden = true; $('start').hidden = false;
   requestAnimationFrame(loop);

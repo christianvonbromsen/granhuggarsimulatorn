@@ -11,7 +11,7 @@ Fäll granar i en snöig 3D-skog, lasta släden och sälj på julgransmarknaden.
 1. Gå nära en gran. Vänsterklicka eller tryck på **Hugg** flera gånger tills granen faller.
 2. Vänta tills granen ligger still. Fortsätt hugga för att kvista den.
 3. När **Kvistad!** visas, hugg en gång till för att lasta. Den första släden rymmer tre granar.
-4. Gå till julgransmarknaden eller ta bilen till marknaden i staden. Hela lasset säljs automatiskt när du kommer nära.
+4. Gå till julgransmarknaden eller ta snöskotern eller bilen till marknaden i staden. Hela lasset säljs automatiskt när du kommer nära.
 5. Gå fram till dörren på butiksstugan för att köpa uppgraderingar.
 
 | Träd | Vid skogen | I staden |
@@ -19,23 +19,77 @@ Fäll granar i en snöig 3D-skog, lasta släden och sälj på julgransmarknaden.
 | Gran | 40 kr | 80 kr |
 | Storgran | 120 kr | 240 kr |
 | Drömgran | 400 kr | 800 kr |
+| Isgran | 750 kr | 1 500 kr |
 
 **Tips för första lasset**
-Tre vanliga granar ger 120 kr vid skogen. Det räcker till en släde med sex platser. I staden ger samma lass 240 kr, vilket räcker till järnyxan för 150 kr.
+
+Tre vanliga granar ger 120 kr vid skogen. Det räcker till en släde med sex platser. Kör du i stället ditt första fulla lass med tre vanliga granar till staden får du 240 kr för granarna och 300 kr i uppdragsbonus.
 
 ## Skogen och butiken
 
-Du börjar i Hemmaskogen. Lås upp Granbacken för 500 kr och därefter Djupa skogen för 2 500 kr. Drömgranar växer i båda de nya områdena och är vanligast i Djupa skogen.
+Du börjar i Hemmaskogen. Lås upp Granbacken för 500 kr och därefter Djupa skogen för 2 500 kr. Drömgranar är vanligast i Djupa skogen.
 
 I butiken kan du också köpa starkare yxor, snabbare kängor, större slädar och snabbare återväxt. Den största släden rymmer 25 granar. När du har lastat en gran börjar en ny växa på samma plats efter en kort stund.
 
+### Frostskogen
+
+När du äger Djupa skogen kan du köpa Frostskogen för **10 000 kr** i butiken. Fortsätt förbi Djupa skogen mot iskristallerna. På natten syns norrsken över skogsbrynet.
+
+Här växer storgranar, drömgranar och blå isgranar med kristalltoppar. Tre av områdets tolv växtplatser ger alltid isgranar. På övriga platser är chansen 40 %. En isgran har 24 livspoäng och tar dubbelt så lång tid att växa upp som en vanlig gran.
+
+### Yxornas specialförmågor
+
+Med **Guldyxan** har du 20 % chans att få en extra gran av samma sort när du fäller ett träd. Det behövs två lediga platser när du lastar för att få med båda. Bonusgranen säljs till fullt pris men räknas inte som ett extra träd i uppdragen.
+
+**Tomtens yxa** behåller bonuschansen och kvistar dessutom trädet automatiskt när det landar. Klicka en gång till för att lasta.
+
+## Uppdrag
+
+I butiken ser du hur långt du har kommit. Varje belöning betalas ut automatiskt en gång när du når målet.
+
+| Uppdrag | Belöning |
+| --- | ---: |
+| Fäll 10 granar | 200 kr |
+| Sälj ett fullt lass i staden | 300 kr |
+| Besegra Surnissen 5 gånger | 1 000 kr |
+| Lasta 10 drömgranar | 2 000 kr |
+| Lasta 5 isgranar i Frostskogen | 2 500 kr |
+
+## Skogsmaskin
+
+Köp den gula **skördaren för 12 000 kr** i butiken. Den står till höger om startplatsen när du köper den och när du laddar om spelet. Gå fram och tryck **E** eller **Skördare** på mobilen.
+
+- Kör med **WASD** eller styrspaken. Släpp gasen och stanna inom sju meter från en fullvuxen gran i ett upplåst område.
+- Kranen väljer närmaste gran och fäller, kvistar och lastar den på 2,6 sekunder. Den fortsätter tills flaket är fullt eller alla träd inom räckhåll är skördade.
+- Tryck **mellanslag** eller klicka för att pausa eller återuppta automatiken. På mobilen använder du **Pausa** och **Skörda**. Kranen avslutar pågående lyft innan du kan köra vidare eller kliva av.
+- Flaket har samma kapacitet som din släde. Varje träd ger en gran och räknas i uppdragen. Yxans bonus gäller bara när du hugger för hand.
+
 ## Surnissen och natten
 
-Surnissens nedräkning börjar på tre minuter och pausas på natten. Han dyker bara upp när du är i skogen. Under ett besök på upp till fem sekunder kan han stjäla träd direkt från skogen eller ta upp till två granar åt gången från släden. Lasten är skyddad medan du sitter i bilen.
+Surnissens nedräkning börjar på tre minuter och pausas på natten. Han dyker bara upp när du är i skogen. Under ett besök på normalt högst nio sekunder försöker han stjäla träd från skogen eller ta upp till två granar åt gången från släden. Han gör högst tre stölder per besök. Lasten är skyddad när du kör ett fordon.
 
-Träffa honom tre gånger med yxan för att skrämma bort honom. Du får 100 kr i grundbelöning, 200 kr om du låst upp Granbacken och 300 kr om du låst upp Djupa skogen. Varje gran i hans säck ger ytterligare 40 kr.
+### Skydda släden
+
+Båda skydden är permanenta köp i butiken. De aktiveras automatiskt en gång per besök när du är till fots och Surnissen närmar sig din lastade släde.
+
+- **Vakthund, 1 500 kr.** Hunden skäller och stoppar Surnissen i 1,6 sekunder. Han tappar ett hjärta om han har fler än ett kvar.
+- **Nissefälla, 750 kr.** En lila ring håller kvar Surnissen i tre sekunder. Passa på att hugga medan han sitter fast.
+
+### Hitta stulna granar
+
+Följ de lila fotspåren till den lila kistan vid skogsbrynet i Hemmaskogen. När Surnissen har flytt kan du gå fram till kistan till fots. Granarna lastas automatiskt och de som inte får plats ligger kvar till nästa tur. Kistans innehåll sparas när du laddar om sidan.
+
+Träffa Surnissen tre gånger (två om hunden redan tagit ett hjärta) med yxan för att skrämma bort honom. Du får 100 kr per tillgängligt skogsområde, från 100 kr i början till 400 kr när du har låst upp Frostskogen. Varje gran i hans säck ger ytterligare 40 kr.
 
 Dagen varar ungefär fem minuter och natten två. Mellan kl. 21.00 och 06.00 kan du gå till dörren på ditt hus för att sova till 06.30.
+
+## Snöskoter och bil
+
+Den orange snöskotern står till vänster om startplatsen och är gratis från början. Gå fram till den och tryck **E** eller **Skoter**. Släden kopplas på automatiskt. Skotern tar sig fram mellan träden, svänger snävare än bilen och når cirka 58 km/h. Sänk farten före tvära svängar för att minska sidoglidningen.
+
+Gasa med **W**, styr med **A/D** och bromsa med **S**. Håll kvar **S** för att backa. Släpp gasen för att sakta ner. Tryck **V** för att se från förarplatsen.
+
+Stanna och kliv av för att hugga och lasta. Du behåller samma last när du byter mellan skoter och bil. Båda kan sälja vid båda marknaderna. När du laddar om sidan står fordonen på sina startplatser igen.
 
 ## Kontroller
 
@@ -44,19 +98,19 @@ Dagen varar ungefär fem minuter och natten två. Mellan kl. 21.00 och 06.00 kan
 | W, A, S, D | Gå eller kör |
 | Dra med musen eller använd piltangenterna | Vrid och luta kameran |
 | Mushjul | Zooma i tredjepersonsvy |
-| Vänsterklick, mellanslag eller J | Hugg, kvista, lasta eller tuta i bilen |
-| E | Kliv i eller ur bilen. Stanna först när du ska kliva ur |
+| Vänsterklick, mellanslag eller J | Hugg, kvista, lasta eller tuta i bilen eller på skotern, styra skördarens automatik |
+| E | Använd närmaste fordon. Stanna och tryck igen för att kliva av |
 | V | Växla mellan första- och tredjepersonsvy |
 | Esc eller E | Stäng butiken |
 | M | Slå av eller på ljudet |
 
-På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg**, **Bil** och **Vy** till höger. Ljudknappen sitter uppe till höger.
+På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **Skoter**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
 
 ## Spara och börja om
 
 Spelet sparar automatiskt pengar, uppgraderingar, upplåsta områden, statistik, dag och klockslag i webbläsarens `localStorage`, bland annat när du säljer eller handlar.
 
-**Sälj lasset innan du stänger eller laddar om sidan.** Lasten, fällda träd på marken och din position följer inte med i den vanliga sparningen.
+Lasten och uppdragens framsteg följer med när du laddar om sidan. Träd som ligger kvar på marken och din position sparas inte.
 
 Sparningen är lokal för webbläsaren och synkas inte mellan enheter. Om du rensar webbplatsens data försvinner sparningen. För att börja om i spelet väljer du **Börja om från början** i butiken och bekräftar inom fyra sekunder.
 
