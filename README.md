@@ -116,6 +116,17 @@ Den blå traktorn är gratis från början och står till höger om startplatsen
 
 På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **ATV**, **Skoter**, **Traktor**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
 
+## Spela tillsammans (2–4 spelare)
+
+1. Använd olika spelarnamn för att behålla egna sparfiler, eller lämna namnet tomt för gästspel. Välj **Spela tillsammans** på startsidan. Under spelets gång kan du välja **Spela ihop**.
+2. En spelare väljer **Skapa rum** och delar den sex tecken långa rumskoden med de andra. Dela bara koden med dem som ska vara med.
+3. Övriga skriver in koden och väljer **Anslut**. Samma kod öppnar samma rum. En felskriven kod kan öppna ett tomt rum.
+4. Välj **Till skogen**. Knappen ovanför spelet visar rumskoden och antalet anslutna. Där kan du också se deltagarna och välja **Lämna rummet** för att fortsätta ensam.
+
+Ni ser varandras rörelser, yxhugg och fordon. Spelarna visas med sitt offentliga namn från topplistan eller som Granvän, plus sitt platsnummer. Andra spelare och deras fordon hindrar inte din väg. Varje spelare har egna träd, uppgraderingar, transporter, pengar, dag och natt samt en egen Surnisse. Ni kan inte dela last eller fälla ett träd gemensamt.
+
+Spelet kräver internet för multiplayer. Om en spelare tappar kontakten kan det ta upp till 50 sekunder innan platsen blir ledig. Rummet är avsett för vänner. Rumskoden ersätter inte inloggning.
+
 ## Topplista
 
 Öppna **🏆 Topplista** före eller under spelet. Spelet pausas medan du tittar. Välj **Mest intjänat** för att se alla intäkter inklusive belöningar, eller **Flest fällda granar** för att räkna fällningar med yxa och skördare. Inköp minskar inte resultatet.
@@ -139,6 +150,8 @@ Molnsynk via Supabase är aktiverad för namngivna profiler. Använd samma namn 
 ### Ansluta en egen kopia till en annan databas
 
 Kör [profiles.sql](profiles.sql) i ett Supabase-projekt och ange projektets URL och publika nyckel i `cloudURL` och `publishableKey` i [index.html](index.html). Lägg aldrig en hemlig nyckel i spelet. Namnen är delade profiler utan autentisering. Använd upplägget för en liten betrodd grupp. En publik installation kan få obehöriga skrivningar och förbruka databaskvoten.
+
+För multiplayer i en egen databas kör du även [multiplayer.sql](multiplayer.sql) efter [profiles.sql](profiles.sql). Supabase Realtime behöver tillåta publika Broadcast-kanaler. Databasen håller reda på tillfälliga platser medan rörelser skickas via WebSocket.
 
 ## Teknik
 

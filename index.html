@@ -140,6 +140,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
 #ranks form{margin-top:14px}
 #aliasName{background:white;color:#142942;font:inherit;width:100%;min-width:0;padding:7px;border-radius:9px;border:none}
 @media(max-height:500px){#showRanks{font-size:13px;min-height:30px}}
+#friends,#together{background:#236957;box-shadow:none;font-size:16px;padding:8px 14px;align-self:center}
+#friends.connected{background:#125d4b;color:#b9ffdf}
+#roomDialog{background:#10243e;color:#f5fbff;border:1px solid #47708f;border-radius:20px;padding:20px;width:min(460px,94vw);max-height:90dvh}
+#roomDialog::backdrop{background:#061223bd}
+#roomDialog h2{margin:0;font:700 26px Fredoka,sans-serif}
+#roomDialog p{color:#d1e8fa;font-size:15px}
+#roomDialog button{font-size:16px;box-shadow:none}
+#roomDialog .roomLine{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#newRoom,#closeRoom{background:#28506c}
+#joinRoom{background:#20785a}
+#roomCode{font:700 20px monospace;text-transform:uppercase;letter-spacing:3px;min-width:0;width:100%;padding:10px;border:none;border-radius:10px}
+#roomNumber{color:#ffdc79;letter-spacing:3px;font:700 24px monospace}
+#roster{list-style:none;padding:0}
+#roster li{padding:7px 0;border-bottom:1px solid #ffffff22}
+#roomStatus:empty{display:none}
+.peerTag{font-size:15px;border:2px solid currentColor}
+@media(max-height:500px){#friends{font-size:13px;min-height:30px;padding:5px 8px}}
 </style>
 </head>
 <body>
@@ -155,7 +172,24 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
   <div id="t">Dag 1<b>08:00</b></div>
   <div id="n">Surnissen<b>kommer om 3:00</b></div>
   <button type="button" id="showRanks">🏆 Topplista</button>
+  <button type="button" id="friends">Spela ihop</button>
 </div>
+<dialog id="roomDialog" aria-labelledby="roomHeading">
+  <div class="roomLine"><h2 id="roomHeading">Spela tillsammans</h2><button id="closeRoom">Stäng</button></div>
+  <p>Upp till fyra spelare kan se varandra gå, hugga och köra. Var och en har egna granar, pengar och fordon. Använd olika spelarnamn eller spela som gäster.</p>
+  <div id="roomSetup">
+    <button id="newRoom">Skapa rum</button>
+    <p>Har du redan en kod? Ange samma sex tecken som dina vänner.</p>
+    <form class="roomLine" id="roomForm"><input id="roomCode" aria-label="Rumskod" placeholder="RUMSKOD" autocomplete="off" maxlength="6" required><button id="joinRoom">Anslut</button></form>
+  </div>
+  <div id="roomLive" hidden>
+    <p>Dela rumskoden med dina vänner</p>
+    <div class="roomLine"><strong id="roomNumber"></strong><button id="copyRoom">Kopiera kod</button></div>
+    <ul id="roster"></ul>
+    <button id="leaveRoom">Lämna rummet</button>
+  </div>
+  <p id="roomStatus" role="status"></p>
+</dialog>
 <dialog id="ranks" aria-labelledby="rankTitle">
   <div class="rankBar"><h2 id="rankTitle">🏆 Topplista</h2><button id="closeRanks" type="button">Stäng</button></div>
   <div class="rankTabs">
@@ -193,6 +227,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
         <label id="copyLabel" hidden><input type="checkbox" id="copyGuest"> Kopiera gästspelet om namnet är nytt</label>
         <p id="profileError" role="alert"></p>
         <button id="go" type="button">Börja hugga</button>
+        <button id="together" type="button">Spela tillsammans</button>
         <details><summary>Så spelar du</summary>
         <ol>
           <li>Gå med <b>W A S D</b>. <b>Dra med musen</b> (eller håll piltangenterna) för att vrida kameran runt dig och <b>scrolla</b> för att zooma.</li>
@@ -512,7 +547,8 @@ const ZSPOTS = [
 const moundG = sph(1, 10); moundG.scale(1.3, .28, 1.3);
 const stumpG = cyl(.22, .26, .35, 9);
 ZSPOTS.forEach((list, zone) => list.forEach(([x, z, fixedType]) => {
-  const s = { x: x + rnd(-.8, .8), z: z + rnd(-.8, .8), zone, fixedType, e: null, stump: 0 };
+  // The same slightly irregular planting positions on every device.
+  const s = { x: x + .8*Math.sin(x*13+z*7), z: z + .8*Math.cos(z*11-x*5), zone, fixedType, e: null, stump: 0 };
   const m = mesh(moundG, SNOW, s.x, 0, s.z); m.castShadow = false; scene.add(m);
   s.stumpMesh = mesh(stumpG, mat('#7a5332'), s.x, .17, s.z); s.stumpMesh.visible = false; scene.add(s.stumpMesh);
   spots.push(s);
@@ -1201,6 +1237,7 @@ function chop() {
   }
   if (vehicle) { P.cd = .5; snd('honk'); float(V(vehicle.x, 3, vehicle.z), 'Tut tut!'); return; }
   P.swing = 1; P.cd = .3;
+  if(room)room.swing++;
   if (hitNisse()) return;
   let target = null, bd = 1e9, sapling = false;
   const fx = Math.sin(P.h), fz = Math.cos(P.h);
@@ -2078,8 +2115,9 @@ function overlays(dt) {
 let last = 0, mirrorTick = 0;
 function loop(ts) {
   const t = ts / 1000, dt = Math.min(.05, t - (last || t)); last = t;
-  if ($('ranks').open) {requestAnimationFrame(loop);return;}
+  if ($('ranks').open || $('roomDialog').open) {requestAnimationFrame(loop);return;}
   update(dt, t); animate(t);
+  if (room) drawPeers(dt);
   renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
   if (++mirrorTick % (MOBILE ? 4 : 2) === 0 && (MOBILE ? vehicle === CAR : camera.position.distanceTo(car.g.position) < 45)) { // mirrors only when the car is close
     car.mirrors.forEach(m => { renderer.setRenderTarget(m.rt); renderer.render(scene, m.mc); });
@@ -2116,7 +2154,7 @@ cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = clamp(cam.d
 const DIRS = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyM: 'm', KeyV: 'v', Space: ' ' };
 const keyOf = ev => DIRS[ev.code] || (ev.key || '').toLowerCase();
 document.addEventListener('keydown', ev => {
-  if ($('ranks').open) return;
+  if ($('ranks').open || $('roomDialog').open) return;
   if (ev.target.tagName==='INPUT') {
     if(ev.key==='Enter') {ev.preventDefault();start();}
     return;
@@ -2219,6 +2257,254 @@ async function start() {
   st='play'; $('start').hidden=true; grab();
 }
 $('go').addEventListener('click', start);
+
+// Multiplayer: a database lease reserves a seat. Only transient poses use Realtime.
+let room=null;
+const seatColors=['','#ffcd57','#79e7ff','#ff9eae','#8cf2ad'];
+const rides=[null,SKI,ATV,CAR,TRACTOR,RIG];
+const roomName=()=>G.publicName && G.publicName.toLowerCase()!==player ? G.publicName : 'Granvän';
+async function reserve(r,leaving=false){
+  const res=await fetch(cloudURL+'/rest/v1/rpc/gran_room',{
+    method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},
+    body:JSON.stringify({code:r.code,token:r.token,leaving}),keepalive:true,signal:AbortSignal.timeout(8000)
+  });
+  if(!res.ok)throw Error('room');
+  return res.json();
+}
+function roomUI(message=''){
+  const r=room;
+  $('closeRoom').textContent=r?.ready?'Till skogen':'Stäng';
+  $('roomSetup').hidden=!!r;
+  $('roomLive').hidden=!r;
+  $('friends').classList.toggle('connected',!!r?.ready);
+  $('friends').textContent=r ? (r.ready ? r.code+' · '+(1+r.peers.size)+'/4' : 'Ansluter …') : 'Spela ihop';
+  $('roomStatus').textContent=message;
+  if(!r)return;
+  $('roomNumber').textContent=r.code;
+  $('roster').replaceChildren();
+  for(let i=1;i<=4;i++){
+    const li=document.createElement('li'), peer=r.peers.get(i);
+    li.textContent=i+' · '+(i===r.seat?roomName()+' (du)':peer?peer.data.name:'Ledig');
+    li.style.color=i===r.seat||peer?seatColors[i]:'#8ba1b9';
+    $('roster').appendChild(li);
+  }
+}
+function dropPeer(r,seat){
+  const peer=r.peers.get(seat);
+  if(!peer)return;
+  scene.remove(peer.group);
+  const key='peer'+seat;
+  anchors[key]?.remove();delete anchors[key];
+  r.peers.delete(seat);roomUI();
+}
+function sendRoom(r,event,payload,topic=r.topic){
+  if(r.socket?.readyState===WebSocket.OPEN)
+    r.socket.send(JSON.stringify({topic,event,payload,ref:String(++r.ref)}));
+}
+function broadcast(r,event,payload){
+  if(r.ready)sendRoom(r,'broadcast',{type:'broadcast',event,payload});
+}
+function leaveRoom(message=''){
+  const r=room;
+  if(!r)return;
+  room=null;
+  broadcast(r,'left',{seat:r.seat,id:r.id});
+  clearInterval(r.timer);clearTimeout(r.retry);clearTimeout(r.timeout);
+  r.socket?.close();
+  for(const seat of r.peers.keys())dropPeer(r,seat);
+  reserve(r,true).catch(()=>{}); // A disconnected tab also expires automatically.
+  roomUI(message);
+  if(message && !$('roomDialog').open)$('roomDialog').showModal();
+}
+function publishPose(r){
+  const now=performance.now();
+  if(!r.ready || now>r.deadline || r.socket.bufferedAmount>4096)return;
+  const round=n=>Math.round(n*100)/100;
+  const data={seat:r.seat,id:r.id,name:roomName(),x:round(P.x),z:round(P.z),
+    h:round(vehicle?vehicle.h:P.h),ride:rides.indexOf(vehicle),swing:r.swing,
+    moving:!vehicle && P.moving && st==='play' && !$('roomDialog').open && !$('ranks').open};
+  if(vehicle===TRACTOR)data.tow=[round(trailer.x),round(trailer.z),round(trailer.h),G.timber.length];
+  const packet=JSON.stringify(data);
+  if(packet===r.last && now-r.sent<3000)return;
+  r.last=packet;r.sent=now;
+  broadcast(r,'pose',data);
+}
+function receivePose(r,d){
+  if(!d || !Number.isInteger(d.seat) || d.seat<1 || d.seat>4 || d.seat===r.seat ||
+    !Number.isInteger(d.ride) || d.ride<0 || d.ride>=rides.length ||
+    typeof d.id!=='string' || d.id.length>40 || typeof d.name!=='string' ||
+    !/^[a-zA-ZåäöÅÄÖ0-9_-]{1,18}$/.test(d.name) || !Number.isSafeInteger(d.swing) ||
+    ![d.x,d.z,d.h].every(Number.isFinite) || Math.abs(d.x)>150 || Math.abs(d.z)>100)return;
+  if(d.ride===4 && (!Array.isArray(d.tow)||d.tow.length!==4||!d.tow.every(Number.isFinite)||
+      !Number.isInteger(d.tow[3])||d.tow[3]<0||d.tow[3]>TRAILER_CAPACITY||Math.hypot(d.tow[0]-d.x,d.tow[1]-d.z)>7))return;
+  let p=r.peers.get(d.seat);
+  if(p && p.data.id!==d.id){dropPeer(r,d.seat);p=null;}
+  if(!p){
+    p={group:new T.Group(),phase:0,swing:0,ride:-1};
+    p.group.position.set(d.x,0,d.z);p.group.rotation.y=d.h;
+    scene.add(p.group);r.peers.set(d.seat,p);r.last='';
+  }
+  if(p.data && d.swing!==p.data.swing)p.swing=1;
+  const changed=p.data?.name!==d.name;
+  p.data=d;p.seen=performance.now();
+  if(changed)roomUI();
+}
+function connectRoom(r){
+  const ws=new WebSocket(cloudURL.replace('https:','wss:')+'/realtime/v1/websocket?apikey='+publishableKey+'&vsn=1.0.0');
+  r.socket=ws;r.ref=0;
+  r.timeout=setTimeout(()=>ws.close(),9000);
+  ws.onopen=()=>sendRoom(r,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{enabled:false},private:false}});
+  ws.onmessage=e=>{
+    if(room!==r||r.socket!==ws)return;
+    let m;try{m=JSON.parse(e.data);}catch{return;}
+    if(m.topic!==r.topic)return;
+    if(m.event==='phx_close'||m.event==='phx_error'){ws.close();return;}
+    if(m.event==='phx_reply'&&m.ref==='1'){
+      if(m.payload.status!=='ok'){ws.close();return;}
+      clearTimeout(r.timeout);r.ready=true;r.last='';r.failures=0;
+      if(!r.entered && !vehicle && P.x===2 && P.z===16){
+        const offset=[0,0,-2,2,-4][r.seat];
+        P.x+=offset;P.sx+=offset;
+      }
+      r.entered=true;
+      roomUI();publishPose(r);return;
+    }
+    if(m.event!=='broadcast'||!r.ready)return;
+    const d=m.payload?.payload;
+    if(m.payload?.event==='pose')receivePose(r,d);
+    if(m.payload?.event==='left'&&d&&r.peers.get(d.seat)?.data.id===d.id)dropPeer(r,d.seat);
+  };
+  ws.onclose=()=>{
+    if(room!==r||r.socket!==ws)return;
+    clearTimeout(r.timeout);r.ready=false;
+    if(++r.failures>=4){leaveRoom('Kontakten bröts. Du kan ansluta igen.');return;}
+    roomUI('Återansluter …');
+    r.retry=setTimeout(()=>renewRoom(r,true),2000);
+  };
+}
+async function renewRoom(r,reconnect=false){
+  if(room!==r)return;
+  if(r.renewing){
+    if(reconnect)r.retry=setTimeout(()=>renewRoom(r,true),1000);
+    return;
+  }
+  r.renewing=true;
+  try{
+    const data=await reserve(r);
+    if(room!==r){reserve(r,true).catch(()=>{});return;}
+    if(data.full){leaveRoom('Rummet är fullt. Fyra spelare är redan anslutna.');return;}
+    const topic='realtime:gran:'+data.channel;
+    if(r.topic!==topic || r.seat!==data.seat){
+      for(const seat of r.peers.keys())dropPeer(r,seat);
+      r.topic=topic;r.seat=data.seat;reconnect=true;
+    }
+    r.deadline=performance.now()+45000;r.renewAt=performance.now()+16000;
+    if(reconnect){
+      r.ready=false;r.socket?.close();connectRoom(r);
+    }else sendRoom(r,'heartbeat',{},'phoenix');
+  }catch{
+    if(room!==r)return;
+    if(!r.ready || performance.now()>r.deadline)leaveRoom('Kunde inte ansluta. Kontrollera nätverket och försök igen.');
+    else r.renewAt=performance.now()+4000;
+  }finally{r.renewing=false;}
+}
+function joinRoom(code){
+  if(room)return;
+  if(!/^[A-Z0-9]{6}$/.test(code)){
+    $('roomStatus').textContent='Ange sex bokstäver A–Z eller siffror.';return;
+  }
+  const r=room={code,token:crypto.randomUUID(),id:crypto.randomUUID(),peers:new Map(),failures:0,swing:0};
+  roomUI('Ansluter …');renewRoom(r,true);
+  r.timer=setInterval(()=>{
+    const now=performance.now();
+    if(r.ready && now>r.renewAt)renewRoom(r);
+    for(const [seat,p] of r.peers)if(now-p.seen>10500)dropPeer(r,seat);
+    publishPose(r);
+  },250);
+}
+async function openRoom(){
+  if(st==='idle')await start();
+  if(st!=='play'&&st!=='shop')return;
+  keys.clear();joyEnd({pointerId:joy.id});roomUI();$('roomDialog').showModal();
+}
+$('friends').onclick=$('together').onclick=openRoom;
+$('roomForm').onsubmit=e=>{e.preventDefault();joinRoom($('roomCode').value.trim().toUpperCase());};
+$('newRoom').onclick=()=>{
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>alphabet[n%32]).join('');
+  $('roomCode').value=code;joinRoom(code);
+};
+$('leaveRoom').onclick=()=>leaveRoom();
+$('copyRoom').onclick=async()=>{
+  try{await navigator.clipboard.writeText(room.code);$('roomStatus').textContent='Rumskoden är kopierad.';}
+  catch{$('roomStatus').textContent='Markera koden ovan och kopiera den.';}
+};
+$('closeRoom').onclick=()=>$('roomDialog').close();
+$('roomDialog').onclose=()=>{if(st==='play')grab();};
+addEventListener('pagehide',()=>leaveRoom());
+
+// Remote models share local geometry. Skip cameras, lighting and private loads.
+function peerModel(p){
+  const {ride,seat}=p.data;
+  p.group.clear();p.ride=ride;
+  const source=[PL,skoter,quad,car,tractor,rig][ride];
+  const copies=new Map();
+  function copy(obj){
+    if(obj.isLight || obj.isCamera || obj===car.bed || obj===rig.bed ||
+      obj.material?.map?.isRenderTargetTexture || car.mirrors.some(m=>m.rt.texture===obj.material?.map))return null;
+    const c=obj.isInstancedMesh ? new T.InstancedMesh(obj.geometry,obj.material,obj.instanceMatrix.count) : obj.clone(false);
+    if(obj.isInstancedMesh){c.copy(obj,false);c.instanceMatrix=obj.instanceMatrix;}
+    copies.set(obj,c);
+    c.castShadow=false;
+    for(const child of obj.children){const next=copy(child);if(next)c.add(next);}
+    return c;
+  }
+  const model=copy(source.g);
+  model.position.set(0,0,0);model.rotation.set(0,0,0);model.visible=true;
+  p.group.add(model);
+  for(const node of [source.rider,source.driver,source.coat])if(node)copies.get(node).visible=true;
+  if(!ride){
+    p.limbs=[PL.legL,PL.legR,PL.armL,PL.armR].map(node=>copies.get(node));
+    const jacket=mat(seatColors[seat]);
+    copies.get(PL.torso).material=jacket;
+    for(const limb of p.limbs.slice(2))limb.children[0].material=jacket;
+  }
+  if(ride===4){
+    p.cart=copy(tractor.cart);p.logs=copies.get(tractor.logs);
+    p.group.add(p.cart);
+  }
+}
+function drawPeers(dt){
+  camera.updateMatrixWorld();
+  const mix=1-Math.exp(-dt*13);
+  for(const [seat,p] of room.peers){
+    const d=p.data,g=p.group;
+    if(p.ride!==d.ride)peerModel(p);
+    const turn=d.h-g.rotation.y;
+    g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*mix;
+    g.position.x=lerp(g.position.x,d.x,mix);g.position.z=lerp(g.position.z,d.z,mix);
+    if(!d.ride){
+      p.phase+=dt*12;p.swing=Math.max(0,p.swing-dt/.34);
+      const step=d.moving?Math.sin(p.phase)*.7:0;
+      const [left,right,a,b]=p.limbs;
+      left.rotation.x=step;right.rotation.x=-step;a.rotation.x=-step*.7;
+      b.rotation.x=-.25+step*.5-2.7*Math.sin(Math.PI*p.swing);
+      g.position.y=d.moving ? .05*Math.abs(Math.cos(p.phase)) : 0;
+    }else{
+      g.position.y=0;
+      if(d.ride===4){
+        const [x,z,h,count]=d.tow;
+        p.cart.position.set(x-d.x,0,z-d.z).applyAxisAngle(V(0,1,0),-d.h);
+        p.cart.rotation.y=h-d.h;p.logs.count=count;
+      }
+    }
+    const dist=Math.hypot(P.x-g.position.x,P.z-g.position.z);
+    g.visible=dist>(d.ride?1.7:.6);
+    const tag=anchor('peer'+seat,'bub peerTag',d.name+' · '+seat,
+      V(g.position.x,[2.55,2.7,2.85,3,3.8,4.9][d.ride]+(dist<.6?seat*.6:0),g.position.z),dist<55);
+    tag.style.color=seatColors[seat];
+  }
+}
 
 // Scores never include the nickname that opens a saved game.
 let rankData=null, byTrees=false, rankRequest=0;
