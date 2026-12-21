@@ -43,6 +43,8 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 16px}
 #player{width:100%;padding:10px;border:2px solid #8da49e;border-radius:10px;font:inherit;background:white;color:#10203a}
 #profileInfo,#syncState{font-size:14px;line-height:1.35}
 #syncState{color:#c6e7fa;text-align:center;margin:6px 0}
+#switchPlayer{display:block;margin:6px auto;background:#28445f;font-size:14px;padding:5px 12px;min-height:32px;box-shadow:none}
+#switchPlayer[hidden]{display:none}
 .card details{text-align:left;margin:12px 0}
 .card summary{cursor:pointer;font-weight:700}
 .card ol{text-align:start;padding-inline-start:22px;margin:10px 0 14px;display:grid;gap:4px}
@@ -277,6 +279,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
     </div>
   </div>
   <div id="syncState" role="status"></div>
+  <button type="button" id="switchPlayer" hidden>Byt spelare</button>
   <button id="reviewSave" hidden>Jämför sparfiler</button>
 </main>
 <footer>W A S D: gå eller kör · dra med musen eller håll piltangenterna: vrid kameran · scroll: zooma · klick eller mellanslag: hugg, kvista och lasta · E: använd närmaste fordon eller kliv av · V: växla till förstapersonsvy och tillbaka · gå in i ditt hus på natten: sov till morgonen · Esc: lämna butiken · M: ljud av och på. På mobil: styrspak till vänster, knappar till höger, och dra på skärmen för att vrida kameran. Framstegen sparas i den här webbläsaren.</footer>
@@ -319,6 +322,21 @@ const TH = { gran: 4.6, stor: 6.6, guld: 5.4, is: 6 };
 // Cumulative thresholds for ordinary, large and dream trees. The rest are ice trees.
 const MIXES = [[.85, 1, 1], [.45, .90, 1], [.15, .65, 1], [0, .30, .60]];
 const SAVE = 'granhugg-sim-v1';
+const sessionKey=SAVE+':session';
+function readSession(){
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(sessionKey));
+    if(typeof saved?.name==='string' && /^[a-zåäö0-9_-]{0,24}$/.test(saved.name))return saved;
+  } catch {}
+  return null;
+}
+function rememberSession(){
+  try {
+    sessionStorage.setItem(sessionKey,JSON.stringify({
+      name:player,code:room?.code,token:room?.token
+    }));
+  } catch {} // Private browsing may disable storage.
+}
 const initial = { money: 0, axe: 0, sled: 0, boots: 0, grow: 0, zone: 0, felled: 0, earned: 0, clock: 8, day: 1, deliveries: 0, wins: 0, goldLoaded: 0, iceLoaded: 0 };
 const TRAILER_CAPACITY = 30;
 const G = { ...initial, dog: 0, trap: 0, stash: [], harvester: 0, timber: [] };
@@ -2413,8 +2431,22 @@ async function start() {
     else {cacheProfile(data,false);syncStatus('Synkat');}
   } else syncStatus('Spelar på den här enheten');
   st='play'; $('start').hidden=true; grab();
+  $('switchPlayer').hidden=false;
+  const saved=resumeSession;
+  resumeSession=null;
+  if(saved?.name===player && saved.code)resumeRoom(saved);
+  rememberSession();
 }
 $('go').addEventListener('click', start);
+$('switchPlayer').onclick=()=>{
+  if(player && (pending || sending || conflict || deferred)){
+    syncStatus('Vänta tills spelet är synkat innan du byter spelare.');
+    return;
+  }
+  leaveRoom();
+  try {sessionStorage.removeItem(sessionKey);} catch {}
+  location.reload();
+};
 
 // Multiplayer: a database lease reserves a seat. Only transient poses use Realtime.
 let room=null;
@@ -2462,15 +2494,19 @@ function sendRoom(r,event,payload,topic=r.topic){
 function broadcast(r,event,payload){
   if(r.ready)sendRoom(r,'broadcast',{type:'broadcast',event,payload});
 }
-function leaveRoom(message=''){
+function leaveRoom(message='',suspend=false){
   const r=room;
   if(!r)return;
   room=null;
+  r.suspended=suspend;
   broadcast(r,'left',{seat:r.seat,id:r.id});
   clearInterval(r.timer);clearTimeout(r.retry);clearTimeout(r.timeout);
   r.socket?.close();
   for(const seat of r.peers.keys())dropPeer(r,seat);
-  reserve(r,true).catch(()=>{}); // A disconnected tab also expires automatically.
+  if(!suspend){
+    rememberSession();
+    reserve(r,true).catch(()=>{});
+  }
   roomUI(message);
   if(message && !$('roomDialog').open)$('roomDialog').showModal();
 }
@@ -2549,7 +2585,7 @@ async function renewRoom(r,reconnect=false){
   r.renewing=true;
   try{
     const data=await reserve(r);
-    if(room!==r){reserve(r,true).catch(()=>{});return;}
+    if(room!==r){if(!r.suspended)reserve(r,true).catch(()=>{});return;}
     if(data.full){leaveRoom('Rummet är fullt. Fyra spelare är redan anslutna.');return;}
     const topic='realtime:gran:'+data.channel;
     if(r.topic!==topic || r.seat!==data.seat){
@@ -2566,12 +2602,13 @@ async function renewRoom(r,reconnect=false){
     else r.renewAt=performance.now()+4000;
   }finally{r.renewing=false;}
 }
-function joinRoom(code){
+function joinRoom(code,token=crypto.randomUUID()){
   if(room)return;
   if(!/^[A-Z0-9]{6}$/.test(code)){
     $('roomStatus').textContent='Ange sex bokstäver A–Z eller siffror.';return;
   }
-  const r=room={code,token:crypto.randomUUID(),id:crypto.randomUUID(),peers:new Map(),failures:0,swing:0};
+  const r=room={code,token,id:crypto.randomUUID(),peers:new Map(),failures:0,swing:0};
+  rememberSession();
   roomUI('Ansluter …');renewRoom(r,true);
   r.timer=setInterval(()=>{
     const now=performance.now();
@@ -2599,7 +2636,17 @@ $('copyRoom').onclick=async()=>{
 };
 $('closeRoom').onclick=()=>$('roomDialog').close();
 $('roomDialog').onclose=()=>{if(st==='play')grab();};
-addEventListener('pagehide',()=>leaveRoom());
+function resumeRoom(saved){
+  if(!saved || saved.name!==player || !/^[A-Z0-9]{6}$/.test(saved.code) ||
+     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(saved.token))return;
+  $('roomCode').value=saved.code;
+  joinRoom(saved.code,saved.token);
+}
+// Reuse the lease across reloads, even in a full room. A closed tab expires normally.
+addEventListener('pagehide',()=>leaveRoom('',true));
+addEventListener('pageshow',ev=>{
+  if(ev.persisted && st!=='idle' && !room)resumeRoom(readSession());
+});
 
 // Remote models share local geometry. Skip cameras, lighting and private loads.
 function peerModel(p){
@@ -2729,6 +2776,7 @@ $('aliasForm').onsubmit=ev=>{
 
 // ================= boot =================
 let booted = false;
+let resumeSession=performance.getEntriesByType('navigation')[0]?.type==='reload' ? readSession() : null;
 function bootGame(d) {
   if (booted) return; booted = true;
   if (d && Array.isArray(d.load)) load = restoreLoad(d.load);
@@ -2741,6 +2789,11 @@ function bootGame(d) {
   showFences(); setAxeColor(); updHud(); renderShop(); refreshLoad();
   $('load').hidden = true; $('start').hidden = false;
   requestAnimationFrame(loop);
+  if(resumeSession){
+    $('player').value=resumeSession.name;
+    $('player').dispatchEvent(new Event('input'));
+    start();
+  }
 }
 window.claude?.hot?.snapshot?.(() => ({ load, P: { x: P.x, z: P.z, h: P.h, sx: P.sx, sz: P.sz }, CAR: { x: CAR.x, z: CAR.z, h: CAR.h } }));
 window.claude?.hot?.ready ? window.claude.hot.ready(bootGame) : bootGame(window.claude?.hot?.data ?? {});

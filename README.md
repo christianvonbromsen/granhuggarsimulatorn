@@ -141,7 +141,9 @@ Spelet sparar automatiskt pengar, uppgraderingar, upplåsta områden, statistik,
 
 Lasten och uppdragens framsteg följer med när du laddar om sidan. Träd som ligger kvar på marken och din position sparas inte.
 
-Ange ett smeknamn på startsidan eller lämna fältet tomt för gästspel. Ladda om sidan för att byta spelare. Stora och små bokstäver räknas som samma namn. Du kan kopiera din gamla gästsparning till ett nytt namn.
+Ange ett smeknamn på startsidan eller lämna fältet tomt för gästspel. Stora och små bokstäver räknas som samma namn. Du kan kopiera din gamla gästsparning till ett nytt namn.
+
+När du uppdaterar sidan i samma flik fortsätter spelet automatiskt med samma profil eller gästspel och försöker återansluta till ditt rum. Välj **Lämna rummet** för att fortsätta ensam eller **Byt spelare** under spelet för att återgå till startsidan. En ny flik börjar på startsidan.
 
 **Alla som känner till namnet kan öppna, ändra eller nollställa sparfilen.** Använd ett smeknamn utan personuppgifter. Välj **Börja om från början** i butiken och bekräfta inom fyra sekunder för att nollställa den aktiva profilen.
 
