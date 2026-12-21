@@ -11,7 +11,7 @@ Fäll granar i en snöig 3D-skog, lasta släden och sälj på julgransmarknaden.
 1. Gå nära en gran. Vänsterklicka eller tryck på **Hugg** flera gånger tills granen faller.
 2. Vänta tills granen ligger still. Fortsätt hugga för att kvista den.
 3. När **Kvistad!** visas, hugg en gång till för att lasta. Den första släden rymmer tre granar.
-4. Gå till julgransmarknaden eller ta snöskotern eller bilen till marknaden i staden. Hela lasset säljs automatiskt när du kommer nära.
+4. Gå till julgransmarknaden eller kör ett fordon till marknaden i staden. Hela lasset säljs automatiskt när du kommer nära.
 5. Gå fram till dörren på butiksstugan för att köpa uppgraderingar.
 
 | Träd | Vid skogen | I staden |
@@ -83,13 +83,15 @@ Träffa Surnissen tre gånger (två om hunden redan tagit ett hjärta) med yxan 
 
 Dagen varar ungefär fem minuter och natten två. Mellan kl. 21.00 och 06.00 kan du gå till dörren på ditt hus för att sova till 06.30.
 
-## Snöskoter och bil
+## Fyrhjuling, snöskoter och bil
+
+Den gröna **fyrhjulingen (ATV)** står rakt framför dig vid start och är gratis. Gå fram och tryck **E** eller **ATV** på mobilen. Släden kopplas på automatiskt. Fyrhjulingen når cirka 65 km/h och har bättre grepp i svängarna än snöskotern.
 
 Den orange snöskotern står till vänster om startplatsen och är gratis från början. Gå fram till den och tryck **E** eller **Skoter**. Släden kopplas på automatiskt. Skotern tar sig fram mellan träden, svänger snävare än bilen och når cirka 58 km/h. Sänk farten före tvära svängar för att minska sidoglidningen.
 
 Gasa med **W**, styr med **A/D** och bromsa med **S**. Håll kvar **S** för att backa. Släpp gasen för att sakta ner. Tryck **V** för att se från förarplatsen.
 
-Stanna och kliv av för att hugga och lasta. Du behåller samma last när du byter mellan skoter och bil. Båda kan sälja vid båda marknaderna. När du laddar om sidan står fordonen på sina startplatser igen.
+Stanna och kliv av för att hugga och lasta. Du behåller samma last när du byter fordon. Du kan sälja vid båda marknaderna med alla fordon. När du laddar om sidan står fordonen på sina startplatser igen.
 
 ## Kontroller
 
@@ -98,13 +100,13 @@ Stanna och kliv av för att hugga och lasta. Du behåller samma last när du byt
 | W, A, S, D | Gå eller kör |
 | Dra med musen eller använd piltangenterna | Vrid och luta kameran |
 | Mushjul | Zooma i tredjepersonsvy |
-| Vänsterklick, mellanslag eller J | Hugg, kvista, lasta eller tuta i bilen eller på skotern, styra skördarens automatik |
+| Vänsterklick, mellanslag eller J | Hugg, kvista, lasta eller tuta i bilen, på skotern eller på fyrhjulingen, styra skördarens automatik |
 | E | Använd närmaste fordon. Stanna och tryck igen för att kliva av |
 | V | Växla mellan första- och tredjepersonsvy |
 | Esc eller E | Stäng butiken |
 | M | Slå av eller på ljudet |
 
-På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **Skoter**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
+På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **ATV**, **Skoter**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
 
 ## Spara och börja om
 

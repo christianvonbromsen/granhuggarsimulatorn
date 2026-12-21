@@ -153,7 +153,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
           <li>Gå med <b>W A S D</b>. <b>Dra med musen</b> (eller håll piltangenterna) för att vrida kameran runt dig och <b>scrolla</b> för att zooma.</li>
           <li><b>Klicka</b> (eller tryck mellanslag) vid en gran tills den faller. Den ligger kvar i snön: hugg av grenarna och klicka sedan en gång till för att lasta den på släden.</li>
           <li>Sälj lasset på <b>julgransmarknaden</b>, eller hoppa in i <b>bilen</b> med <b>E</b> och kör längs vägen till <b>staden</b>, där granarna säljs för dubbelt pris.</li>
-          <li>Den orange <b>snöskotern</b> står till vänster om startplatsen. Tryck <b>E</b> nära den för att dra släden genom skogen. Växla vy med <b>V</b>.</li>
+          <li>Den gröna <b>fyrhjulingen</b> står rakt framför dig och den orange <b>snöskotern</b> till vänster. Tryck <b>E</b> nära ett fordon och växla vy med <b>V</b>.</li>
           <li>Ett dygn tar sju minuter. När det blir <b>natt</b> kan du gå in genom dörren till <b>ditt röda hus</b> och sova till morgonen. På natten stjäl Surnissen ingenting.</li>
           <li>Gå in genom dörren på <b>butiken</b> för att köpa bättre yxa, större släde och nya skogar.</li>
         </ol>
@@ -673,6 +673,49 @@ const skoter = (() => {
   rider.add(torso, head); g.add(rider, bars); scene.add(g);
   return { g, rider, skis, bars };
 })();
+const ATV_HOME = { x:2, z:11, h:Math.PI };
+const ATV = { ...ATV_HOME, v:0, steer:0, slip:0, spin:0 };
+const quad = (() => {
+  const g=new T.Group(), wheels=[], rider=skoter.rider.clone(), bars=skoter.bars.clone();
+  const green=mat('#59b72c'), frame=mat('#252e32'), tire=mat('#12161c');
+  const alloy=mat('#aebac4',{metalness:.48}), lamp=mat('#fff9cf',{emissive:'#ffe791'});
+  const part=(geo,m,x,y,z)=>{const o=mesh(geo,m,x,y,z);g.add(o);return o;};
+  part(box(.89,.34,2.1),frame,0,.49,0);
+  part(box(.63,.21,1.05),tire,0,.82,-.32);
+  part(box(.88,.4,.82),green,0,.8,.58);
+  part(box(1.16,.33,.15),frame,0,.68,1.02);
+  part(box(1.32,.09,.13),alloy,0,.48,1.16);
+  part(box(1.18,.1,.56),green,0,.84,-.91);
+  for(let i=0;i<4;i++) part(box(1.15,.048,.055),frame,0,.94,-1.13+i*.14);
+  const rubber=cyl(.41,.41,.38,16), rim=cyl(.235,.235,.39,12);
+  const lug=box(.4,.055,.1), matrix=new T.Object3D();
+  for(const side of [-1,1]){
+    part(box(.37,.15,.06),lamp,side*.4,.79,1.11);
+    part(box(.27,.105,.06),mat('#f32a11',{emissive:'#a91c05'}),side*.43,.77,-1.17);
+    part(box(.34,.075,.68),frame,side*.51,.47,0);
+    for(const z of [-.77,.77]){
+      part(box(.51,.095,.8),green,side*.62,.94,z);
+      const pivot=new T.Group(), spin=new T.Group();
+      pivot.position.set(side*.67,.43,z);g.add(pivot);pivot.add(spin);
+      for(const [geo,m] of [[rubber,tire],[rim,alloy]]){
+        const o=mesh(geo,m);o.rotation.z=Math.PI/2;spin.add(o);
+      }
+      const tread=new T.InstancedMesh(lug,frame,14);
+      for(let i=0;i<tread.count;i++){
+        const a=i*Math.PI/7;
+        matrix.position.set(0,.41*Math.cos(a),.41*Math.sin(a));
+        matrix.rotation.set(a,(i%2?1:-1)*.16,0);matrix.updateMatrix();
+        tread.setMatrixAt(i,matrix.matrix);
+      }
+      spin.add(tread,mesh(box(.025,.31,.09),frame,side*.2,0,0));
+      wheels.push({pivot,spin,front:z>0});
+    }
+  }
+  rider.position.y+=.16;bars.position.y+=.16;
+  g.add(rider,bars);scene.add(g);
+  return {g,rider,bars,wheels};
+})();
+const towsSled = v => v===SKI || v===ATV;
 let vehicle = null;
 const RIG_HOME = { x: 6, z: 15, h: Math.PI };
 const RIG = { ...RIG_HOME, v:0, steer:0, auto:true, job:null, spin:0 };
@@ -929,12 +972,12 @@ function solid(x, z, r) {
   return false;
 }
 function parkedDistance(v, x, z) {
-  const dx = x - v.x, dz = z - v.z, half = v === SKI ? .85 : 1.5;
+  const dx = x - v.x, dz = z - v.z, half = v===ATV ? .55 : v===SKI ? .85 : 1.5;
   const along = dx*Math.sin(v.h) + dz*Math.cos(v.h);
   const across = dx*Math.cos(v.h) - dz*Math.sin(v.h);
-  return Math.hypot(across, Math.max(0, Math.abs(along)-half)) - (v === SKI ? .6 : 1.15);
+  return Math.hypot(across, Math.max(0, Math.abs(along)-half)) - (v===ATV ? .86 : v===SKI ? .6 : 1.15);
 }
-const fleet = () => G.harvester ? [SKI,CAR,RIG] : [SKI,CAR];
+const fleet = () => G.harvester ? [SKI,ATV,CAR,RIG] : [SKI,ATV,CAR];
 function tryMove(o, dx, dz, r) { // slides along obstacles; returns true when something was in the way
   const others = o === P ? [] : fleet().filter(v=>v!==o);
   const stuck = solid(o.x, o.z, r);
@@ -1053,7 +1096,7 @@ function sell(mult, at) {
 function nearbyVehicle() {
   const dist = v => Math.hypot(P.x - v.x, P.z - v.z);
   let nearest=null;
-  for (const v of fleet()) if (dist(v)<(v===SKI?3.2:3.8) && (!nearest || dist(v)<dist(nearest))) nearest=v;
+  for (const v of fleet()) if (dist(v)<(towsSled(v)?3.2:3.8) && (!nearest || dist(v)<dist(nearest))) nearest=v;
   return nearest;
 }
 function toggleVehicle() {
@@ -1062,7 +1105,7 @@ function toggleVehicle() {
     const v = vehicle;
     if (RIG.job) { say('Vänta tills kranen är klar'); return; }
     if (Math.abs(v.v) > (v === CAR ? 4 : 1)) { say('Stanna först'); return; }
-    const offset = v === SKI ? 1.45 : 2;
+    const offset = towsSled(v) ? 1.55 : 2;
     const exit = [Math.PI/2, -Math.PI/2, 0, Math.PI].map(angle => {
       const d = Math.abs(angle) === Math.PI/2 ? offset : offset + 1.4;
       return { x: v.x + Math.sin(v.h + angle)*d, z: v.z + Math.cos(v.h + angle)*d };
@@ -1071,7 +1114,7 @@ function toggleVehicle() {
     if (!exit) { say('Kör till en öppnare plats'); return; }
     Object.assign(P, exit, { h: v.h, sx: exit.x - Math.sin(v.h)*2, sz: exit.z - Math.cos(v.h)*2 });
     v.v = v.steer = 0;
-    SKI.slip = 0;
+    if (towsSled(v)) v.slip=0;
     vehicle = null;
   } else {
     vehicle = nearbyVehicle();
@@ -1081,7 +1124,7 @@ function toggleVehicle() {
     cam.lastDrag = -10; cam.yaw = h + Math.PI; cam.pitch = Math.max(cam.pitch, .3);
     snd('engine');
   }
-  sled.visible = ropeM.visible = !vehicle || vehicle===SKI;
+  sled.visible = ropeM.visible = !vehicle || towsSled(vehicle);
   rig.bed.visible = vehicle===RIG;
   car.bed.visible = vehicle === CAR;
   car.beam.intensity = vehicle === CAR ? 1.6 : 0;
@@ -1330,6 +1373,7 @@ $('reset').addEventListener('click', () => {
   spots.forEach(s => { removeTree(s); s.stump = 0; newTree(s, true); });
   Object.assign(N, { state: 'away', t: EVERY }); NI.g.visible = false;
   Object.assign(SKI, SKI_HOME, { v: 0, steer: 0, slip: 0 });
+  Object.assign(ATV, ATV_HOME, { v:0, steer:0, slip:0, spin:0 });
   Object.assign(CAR, CAR_HOME, { v: 0, steer: 0 });
   save(); updHud(); renderShop(); refreshLoad(); showFences(); setAxeColor();
 });
@@ -1437,7 +1481,7 @@ function update(dt, time) {
   });
   if (st === 'play') {
     if (vehicle === RIG) driveHarvester(dt);
-    else if (vehicle === SKI) driveSnowmobile(dt);
+    else if (towsSled(vehicle)) driveTowVehicle(vehicle,dt);
     else if (vehicle === CAR) driveCar(dt);
     else walk(dt);
     if (load.length && Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < 3.4) sell(1, MARKET);
@@ -1578,22 +1622,23 @@ function animateHarvester() {
   e.tree.children.forEach(c=>{ if(c.material===SNOW) c.visible=lift<.4; });
 }
 
-function driveSnowmobile(dt) {
+function driveTowVehicle(v,dt) {
   const [mx, my] = input();
-  const v = SKI;
+  const quadBike = v===ATV;
   const braking = my * v.v < 0;
-  const target = my * (my > 0 ? 16 : 5);
-  const rate = braking ? 24 : my ? 15 : 8;
+  const target = my * (my > 0 ? (quadBike ? 18 : 16) : 5);
+  const rate = quadBike ? (braking ? 27 : 11) : braking ? 24 : my ? 15 : 8;
   v.v += clamp(target - v.v, -rate * dt, rate * dt);
   v.steer = lerp(v.steer, -mx, Math.min(1, dt * 10));
-  const turn = v.steer * clamp(v.v / 3, -1, 1) * (2.65 - .06 * Math.abs(v.v));
+  const turn = v.steer * clamp(v.v / 3, -1, 1) * ((quadBike ? 2.45 : 2.65) - .06 * Math.abs(v.v));
   v.h += turn * dt;
   // The track slides outward in a fast turn and regains grip as speed drops.
-  v.slip = lerp(v.slip, -turn * v.v * .13, 1 - Math.exp(-6 * dt));
+  v.slip = lerp(v.slip, -turn * v.v * (quadBike ? .035 : .13), 1 - Math.exp(-6 * dt));
   const fx = Math.sin(v.h), fz = Math.cos(v.h);
   const ox = v.x, oz = v.z;
-  tryMove(v, (fx*v.v + fz*v.slip)*dt, (fz*v.v - fx*v.slip)*dt, .72);
+  tryMove(v, (fx*v.v + fz*v.slip)*dt, (fz*v.v - fx*v.slip)*dt, quadBike ? .94 : .72);
   const moved = Math.hypot(v.x-ox,v.z-oz);
+  if (quadBike) v.spin+=Math.sign(v.v)*moved/.43;
   if (moved < Math.abs(v.v)*dt*.3) { v.v *= .35; v.slip = 0; }
   P.x = v.x; P.z = v.z; P.h = v.h;
   const hx = v.x - fx*1.2, hz = v.z - fz*1.2;
@@ -1603,7 +1648,9 @@ function driveSnowmobile(dt) {
   stepAcc += moved;
   if (stepAcc > .42) {
     stepAcc = 0;
-    print(hx,hz,v.h,1.9);
+    if (quadBike) {
+      for (const side of [-1,1]) print(hx+fz*.67*side,hz-fx*.67*side,v.h,1.4);
+    } else print(hx,hz,v.h,1.9);
     if (Math.abs(v.v)>3) burst(V(hx,.23,hz),4,'snow',.45,1.2);
   }
   if (N.state === 'here' && Math.abs(v.v)>5 && Math.hypot(N.x-v.x,N.z-v.z)<1.55) hitNisse(true);
@@ -1647,10 +1694,18 @@ function animate(time) {
   skoter.rider.rotation.z = -.25 * SKI.steer * Math.abs(SKI.v)/16;
   skoter.bars.rotation.y = SKI.steer * .4;
   skoter.skis.forEach(s => s.rotation.y = SKI.steer * .4);
-  const hitch = vehicle === SKI ? 1.2 : .2;
+  quad.g.position.set(ATV.x,0,ATV.z);quad.g.rotation.y=ATV.h;
+  quad.rider.visible=vehicle===ATV && !cam.fp;
+  quad.rider.rotation.z=-.16*ATV.steer*Math.abs(ATV.v)/18;
+  quad.bars.rotation.y=ATV.steer*.42;
+  for(const w of quad.wheels){
+    if(w.front) w.pivot.rotation.y=quad.bars.rotation.y;
+    w.spin.rotation.x=ATV.spin;
+  }
+  const hitch = towsSled(vehicle) ? 1.2 : .2;
   sled.position.set(P.sx, 0, P.sz); sled.rotation.y = Math.atan2(P.x - P.sx, P.z - P.sz);
   animateGuard(time);
-  ropeM.geometry.setFromPoints([V(P.sx + Math.sin(sled.rotation.y) * .9, .4, P.sz + Math.cos(sled.rotation.y) * .9), V(P.x - Math.sin(P.h) * hitch, vehicle === SKI ? .4 : .9, P.z - Math.cos(P.h) * hitch)]);
+  ropeM.geometry.setFromPoints([V(P.sx + Math.sin(sled.rotation.y) * .9, .4, P.sz + Math.cos(sled.rotation.y) * .9), V(P.x - Math.sin(P.h) * hitch, towsSled(vehicle) ? .4 : .9, P.z - Math.cos(P.h) * hitch)]);
   car.g.position.set(CAR.x, 0, CAR.z); car.g.rotation.y = CAR.h;
   car.wheels.forEach((w, i) => { w.spin.rotation.x = CAR.wheel; if (i < 2) w.w.rotation.y = CAR.steer * .4; });
   car.sw.rotation.z = -CAR.steer * 1.8; // the steering wheel turns with the front wheels
@@ -1674,7 +1729,7 @@ function animate(time) {
   if (cam.fp) { // first person: eyes in the lumberjack's head, or in the driver's seat
     const lp = .38 - cam.pitch, dir = V(-Math.sin(cam.yaw) * Math.cos(lp), Math.sin(lp), -Math.cos(cam.yaw) * Math.cos(lp));
     if (vehicle === RIG) camera.position.set(P.x+Math.sin(P.h)*1.44,2.62,P.z+Math.cos(P.h)*1.44);
-    else if (vehicle === SKI) camera.position.set(P.x - Math.sin(P.h)*.23,1.78,P.z - Math.cos(P.h)*.23);
+    else if (towsSled(vehicle)) camera.position.set(P.x - Math.sin(P.h)*.23,vehicle===ATV ? 1.94 : 1.78,P.z - Math.cos(P.h)*.23);
     else if (vehicle === CAR) { const o = V(-.4, 1.74, .38).applyAxisAngle(V(0, 1, 0), CAR.h); camera.position.set(CAR.x + o.x, o.y, CAR.z + o.z); }
     else camera.position.set(P.x, 1.7 + (P.moving ? Math.abs(Math.cos(P.ph)) * .06 : 0), P.z);
     if (shake > 0) camera.position.add(V(rnd(-1, 1) * shake * .15, rnd(-1, 1) * shake * .1, 0));
@@ -1682,7 +1737,7 @@ function animate(time) {
     const u = 1 - P.swing, sw = P.swing > 0 ? (u < .3 ? lerp(0, .9, u / .3) : u < .55 ? lerp(.9, -1.3, (u - .3) / .25) : lerp(-1.3, 0, (u - .55) / .45)) : 0;
     fpAxe.rotation.x = sw; fpAxe.position.y = -.42 + (P.moving ? Math.sin(P.ph * 2) * .02 : 0);
   } else {
-    const dist = vehicle ? Math.max(cam.dist, vehicle===RIG ? 14 : vehicle === SKI ? 8 : 11) : cam.dist;
+    const dist = vehicle ? Math.max(cam.dist, vehicle===RIG ? 14 : towsSled(vehicle) ? 8 : 11) : cam.dist;
     const tgt = V(P.x, vehicle===RIG ? 2 : vehicle ? 1.6 : 1.4, P.z);
     camera.position.set(tgt.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist, tgt.y + Math.sin(cam.pitch) * dist, tgt.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist);
     if (shake > 0) camera.position.add(V(rnd(-1, 1) * shake * .4, rnd(-1, 1) * shake * .3, 0));
@@ -1743,7 +1798,7 @@ function overlays(dt) {
     play && G.stash.length>0 && Math.hypot(P.x-hideout.x,P.z-hideout.z)<18);
   const touch = $('stage').classList.contains('coarse');
   const near = vehicle || nearbyVehicle();
-  const button = vehicle ? 'Kliv av' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
+  const button = vehicle ? 'Kliv av' : near===ATV ? 'ATV' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
   const action = vehicle===RIG ? (RIG.auto ? 'Pausa' : 'Skörda') : 'Hugg';
   if ($('tChop').textContent!==action) $('tChop').textContent=action;
   if ($('tE').textContent !== button) $('tE').textContent = button;
@@ -1760,7 +1815,7 @@ function overlays(dt) {
       if (Math.abs(vehicle.v) < 1) h = touch ? 'Styr med spaken · Kliv av när du står still' : 'W: gasa · S: bromsa och backa · A/D: sväng · E: kliv av';
       else if (load.length && P.x < 90) h = 'Kör längs vägen till staden för att sälja för dubbelt pris';
     }
-    else if (near) h = (touch ? 'Tryck på ' + button : 'Tryck E') + ' för att köra ' + (near===RIG ? 'skördaren' : near === SKI ? 'snöskotern' : 'bilen');
+    else if (near) h = (touch ? 'Tryck på ' + button : 'Tryck E') + ' för att köra ' + (near===ATV ? 'fyrhjulingen' : near===RIG ? 'skördaren' : near === SKI ? 'snöskotern' : 'bilen');
     else if (isNight()) h = 'Det är natt. Gå in i ditt röda hus och sov till morgonen';
   }
   if ($('hint').textContent !== h) $('hint').textContent = h;
