@@ -116,6 +116,14 @@ Den blå traktorn är gratis från början och står till höger om startplatsen
 
 På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen för att vrida kameran och använd **Hugg** och **Vy** till höger. Fordonsknappen växlar mellan **Bil**, **ATV**, **Skoter**, **Traktor**, **Skördare** och **Kliv av**. Ljudknappen sitter uppe till höger.
 
+## Topplista
+
+Öppna **🏆 Topplista** före eller under spelet. Spelet pausas medan du tittar. Välj **Mest intjänat** för att se alla intäkter inklusive belöningar, eller **Flest fällda granar** för att räkna fällningar med yxa och skördare. Inköp minskar inte resultatet.
+
+Listorna visar de tio främsta placeringarna och din egen rad även om du ligger längre ner. Lika resultat delar plats. Tryck på **Uppdatera** för att hämta de senaste synkade resultaten. Gäster kan läsa listorna men deltar inte.
+
+Din profil visas som **Granvän** med ett unikt nummer tills du väljer ett offentligt namn i topplistan. Använd ett annat namn än det som öppnar din sparfil. Om du börjar om nollställs dina resultat. Spelet rapporterar resultaten från webbläsaren och de är inte fusksäkrade.
+
 ## Spara och börja om
 
 Spelet sparar automatiskt pengar, uppgraderingar, upplåsta områden, statistik, dag och klockslag i webbläsarens `localStorage`, bland annat när du säljer eller handlar.

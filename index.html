@@ -123,6 +123,23 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .coarse #speedo{bottom:96px}
 footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity:.75}
 @media (prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}#tint{transition:none}}
+#showRanks{background:#ffcf61;color:#17233b;padding:6px 13px;font-size:16px;align-self:center}
+#ranks{width:min(540px,95vw);max-height:90dvh;padding:20px;border:1px solid #466889;border-radius:20px;color:#f5fbff;background:#10243e;box-shadow:0 20px 70px #0008}
+#ranks::backdrop{background:#061223bd}
+#ranks h2{margin:0;font:700 29px Fredoka,sans-serif}
+#ranks .rankBar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#ranks button{font-size:15px;min-height:38px;padding:7px 11px;background:#28445f;box-shadow:none}
+#ranks button[aria-pressed=true]{background:#ffcf61;color:#162338}
+#ranks .rankTabs{display:flex;gap:6px;margin:16px 0}
+.rankTabs button{flex:1}
+#ranks table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#ranks td,#ranks th{padding:9px 5px;text-align:left;border-bottom:1px solid #ffffff20;overflow-wrap:anywhere}
+#ranks th,#ranks p{font-size:14px;color:#c5d8ea}
+#ranks td:last-child,#ranks th:last-child{text-align:right;white-space:nowrap}
+#ranks .mine{background:#21534e;color:#b8ffe0}
+#ranks form{margin-top:14px}
+#aliasName{background:white;color:#142942;font:inherit;width:100%;min-width:0;padding:7px;border-radius:9px;border:none}
+@media(max-height:500px){#showRanks{font-size:13px;min-height:30px}}
 </style>
 </head>
 <body>
@@ -137,7 +154,23 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
   <div id="f">Fällda granar<b>0</b></div>
   <div id="t">Dag 1<b>08:00</b></div>
   <div id="n">Surnissen<b>kommer om 3:00</b></div>
+  <button type="button" id="showRanks">🏆 Topplista</button>
 </div>
+<dialog id="ranks" aria-labelledby="rankTitle">
+  <div class="rankBar"><h2 id="rankTitle">🏆 Topplista</h2><button id="closeRanks" type="button">Stäng</button></div>
+  <div class="rankTabs">
+    <button id="byMoney" aria-pressed="true">Mest intjänat</button>
+    <button id="byTrees" aria-pressed="false">Flest fällda granar</button>
+  </div>
+  <table><thead><tr><th>Plats</th><th>Spelare</th><th id="rankMetric">Intjänat</th></tr></thead><tbody id="rankRows"></tbody></table>
+  <p id="rankNote" role="status"></p>
+  <form id="aliasForm" hidden>
+    <label for="aliasName">Ditt offentliga namn</label>
+    <div class="rankBar"><input id="aliasName" maxlength="18" placeholder="Valfritt smeknamn" autocomplete="off"><button>Spara</button></div>
+    <p>Välj ett annat namn än det du öppnar sparfilen med. Lämna tomt för ett automatiskt namn.</p>
+  </form>
+  <button type="button" id="refreshRanks">Uppdatera</button>
+</dialog>
 <main>
   <div class="stage" id="stage">
     <div id="view"></div>
@@ -238,6 +271,7 @@ const cloudEnabled = !!(cloudURL && publishableKey);
 const levels = {axe:AXES.length-1,sled:SLEDS.length-1,grow:GROW.length-1,boots:BOOTS.length-1,
   zone:ZONES.length-1,dog:1,trap:1,harvester:1};
 function restoreGame(data) {
+  G.publicName=typeof data?.publicName==='string' ? data.publicName.slice(0,18) : '';
   for (const [key,base] of Object.entries({...initial,dog:0,trap:0,harvester:0})) {
     const n=data?.[key];
     G[key]=Number.isSafeInteger(n) && n>=0 && n<=(levels[key]??Number.MAX_SAFE_INTEGER) ? n : base;
@@ -2044,6 +2078,7 @@ function overlays(dt) {
 let last = 0, mirrorTick = 0;
 function loop(ts) {
   const t = ts / 1000, dt = Math.min(.05, t - (last || t)); last = t;
+  if ($('ranks').open) {requestAnimationFrame(loop);return;}
   update(dt, t); animate(t);
   renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
   if (++mirrorTick % (MOBILE ? 4 : 2) === 0 && (MOBILE ? vehicle === CAR : camera.position.distanceTo(car.g.position) < 45)) { // mirrors only when the car is close
@@ -2081,6 +2116,7 @@ cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = clamp(cam.d
 const DIRS = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyM: 'm', KeyV: 'v', Space: ' ' };
 const keyOf = ev => DIRS[ev.code] || (ev.key || '').toLowerCase();
 document.addEventListener('keydown', ev => {
+  if ($('ranks').open) return;
   if (ev.target.tagName==='INPUT') {
     if(ev.key==='Enter') {ev.preventDefault();start();}
     return;
@@ -2183,6 +2219,69 @@ async function start() {
   st='play'; $('start').hidden=true; grab();
 }
 $('go').addEventListener('click', start);
+
+// Scores never include the nickname that opens a saved game.
+let rankData=null, byTrees=false, rankRequest=0;
+function renderRanks(){
+  const field=byTrees?'felled':'earned', rank=byTrees?'tree_rank':'money_rank';
+  $('byMoney').setAttribute('aria-pressed',String(!byTrees));
+  $('byTrees').setAttribute('aria-pressed',String(byTrees));
+  $('rankMetric').textContent=byTrees?'Granar':'Intjänat';
+  $('rankRows').replaceChildren();
+  if(!rankData) return;
+  const rows=rankData.rows.filter(r=>r[field]>0 && (r[rank]<=10 || r.id===rankData.mine))
+    .sort((a,b)=>a[rank]-b[rank] || a.id-b.id);
+  for(const entry of rows){
+    const row=$('rankRows').insertRow(), own=entry.id===rankData.mine;
+    if(own) row.className='mine';
+    const place=entry[rank];
+    row.insertCell().textContent=['','🥇','🥈','🥉'][place] || place;
+    row.insertCell().textContent=(entry.alias_name || 'Granvän')+' #'+entry.id+(own?' · Du':'');
+    row.insertCell().textContent=byTrees?entry.felled.toLocaleString('sv-SE'):kr(entry.earned);
+  }
+  $('rankNote').textContent=(rows.length?'Topp 10 · Lika resultat delar plats.':'Inga resultat ännu.')+
+    (conflict || pending?' Dina senaste ändringar är inte synkade.':!player?' Gästspel räknas inte.':'');
+}
+async function fetchRanks(){
+  const request=++rankRequest;
+  rankData=null;renderRanks();
+  $('rankNote').textContent='Hämtar resultat …';
+  try{
+    while(sending && request===rankRequest) await new Promise(resolve=>setTimeout(resolve,80));
+    if(request!==rankRequest)return;
+    const response=await fetch(cloudURL+'/rest/v1/rpc/gran_ranking',{
+      method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},
+      body:JSON.stringify({nickname:player}),signal:AbortSignal.timeout(9000)
+    });
+    if(!response.ok)throw Error('ranking');
+    const data=await response.json();
+    if(request!==rankRequest)return;
+    rankData=data;renderRanks();
+  }catch{
+    if(request===rankRequest)$('rankNote').textContent='Kunde inte hämta topplistan. Tryck på Uppdatera för att försöka igen.';
+  }
+}
+$('showRanks').onclick=()=>{
+  if(st==='idle' && $('go').disabled)return;
+  keys.clear();joy.on=false;joy.x=joy.y=0;
+  $('aliasForm').hidden=!player || !cloudEnabled;
+  $('aliasName').value=G.publicName||'';
+  $('ranks').showModal();fetchRanks();
+};
+$('closeRanks').onclick=()=>$('ranks').close();
+$('ranks').onclose=()=>{rankRequest++;if(st==='play')grab();};
+$('byMoney').onclick=()=>{byTrees=false;renderRanks();};
+$('byTrees').onclick=()=>{byTrees=true;renderRanks();};
+$('refreshRanks').onclick=fetchRanks;
+$('aliasForm').onsubmit=ev=>{
+  ev.preventDefault();
+  const name=$('aliasName').value.trim().normalize('NFC');
+  if(name.toLowerCase()===player || !/^[a-zA-ZåäöÅÄÖ0-9_-]{0,18}$/.test(name)){
+    $('rankNote').textContent='Välj ett annat namn än spelarnamnet. Använd högst 18 bokstäver, siffror, bindestreck eller understreck.';
+    return;
+  }
+  G.publicName=name;save();fetchRanks();
+};
 
 // ================= boot =================
 let booted = false;
