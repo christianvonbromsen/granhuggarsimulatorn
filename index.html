@@ -40,6 +40,11 @@ main{max-width:1240px;margin:0 auto;padding:0 16px 16px}
 .over[hidden]{display:none}
 .card{background:#fbf8f2;color:#1b2530;border-radius:20px;padding:22px 26px;max-width:540px;max-height:100%;overflow:auto;box-shadow:0 10px 40px #0008}
 .card h2{font:700 32px/1.05 Fredoka,sans-serif;margin:0 0 8px;color:var(--red)}
+#player{width:100%;padding:10px;border:2px solid #8da49e;border-radius:10px;font:inherit;background:white;color:#10203a}
+#profileInfo,#syncState{font-size:14px;line-height:1.35}
+#syncState{color:#c6e7fa;text-align:center;margin:6px 0}
+.card details{text-align:left;margin:12px 0}
+.card summary{cursor:pointer;font-weight:700}
 .card ol{text-align:start;padding-inline-start:22px;margin:10px 0 14px;display:grid;gap:4px}
 button{font:700 18px Fredoka,sans-serif;background:var(--red);color:#fff;border:0;border-radius:999px;padding:10px 24px;min-height:46px;cursor:pointer;box-shadow:0 4px 0 #7d1420}
 button:hover:not(:disabled){filter:brightness(1.08)}
@@ -149,6 +154,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
     <div class="over" id="start" hidden>
       <div class="card">
         <h2>Välkommen till skogen!</h2>
+        <label for="player">Spelarnamn</label>
+        <input id="player" maxlength="24" autocomplete="off" placeholder="Lämna tomt för gästspel" aria-describedby="profileInfo">
+        <p id="profileInfo">Sparar på den här enheten. Alla som anger samma namn kan ändra sparfilen. Välj ett smeknamn.</p>
+        <label id="copyLabel" hidden><input type="checkbox" id="copyGuest"> Kopiera gästspelet om namnet är nytt</label>
+        <p id="profileError" role="alert"></p>
+        <button id="go" type="button">Börja hugga</button>
+        <details><summary>Så spelar du</summary>
         <ol>
           <li>Gå med <b>W A S D</b>. <b>Dra med musen</b> (eller håll piltangenterna) för att vrida kameran runt dig och <b>scrolla</b> för att zooma.</li>
           <li><b>Klicka</b> (eller tryck mellanslag) vid en gran tills den faller. Den ligger kvar i snön: hugg av grenarna och klicka sedan en gång till för att lasta den på släden.</li>
@@ -158,7 +170,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
           <li>Gå in genom dörren på <b>butiken</b> för att köpa bättre yxa, större släde och nya skogar.</li>
         </ol>
         <p>Träffa Surnissen tre gånger för att få en belöning. Följ de lila spåren till hans gömställe för att ta tillbaka stulna granar.</p>
-        <button id="go" type="button">Börja hugga</button>
+        </details>
       </div>
     </div>
     <div class="over" id="shopOv" hidden>
@@ -171,6 +183,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
       </div>
     </div>
   </div>
+  <div id="syncState" role="status"></div>
 </main>
 <footer>W A S D: gå eller kör · dra med musen eller håll piltangenterna: vrid kameran · scroll: zooma · klick eller mellanslag: hugg, kvista och lasta · E: använd närmaste fordon eller kliv av · V: växla till förstapersonsvy och tillbaka · gå in i ditt hus på natten: sov till morgonen · Esc: lämna butiken · M: ljud av och på. På mobil: styrspak till vänster, knappar till höger, och dra på skärmen för att vrida kameran. Framstegen sparas i den här webbläsaren.</footer>
 
@@ -219,14 +232,81 @@ let load = [];
 function restoreLoad(items) {
   return Array.isArray(items) ? items.filter(t => typeof t === 'string' && Object.hasOwn(PRICE, t)).slice(0, SLEDS[G.sled].v) : [];
 }
-try {
-  const { load: items, ...progress } = JSON.parse(localStorage.getItem(SAVE) || '{}');
-  Object.assign(G, progress);
-  G.timber = Array.isArray(G.timber) ? G.timber.filter(t=>typeof t==='string' && Object.hasOwn(PRICE,t)).slice(0,TRAILER_CAPACITY) : [];
-  G.stash = Array.isArray(G.stash) ? G.stash.filter(t => typeof t === 'string' && Object.hasOwn(PRICE,t)) : [];
-  load = restoreLoad(items);
-} catch (e) {}
-const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ ...G, load })); } catch (e) {} };
+// Only a public Supabase publishable key belongs in this file.
+const cloudURL = 'https://pyaqgyorzrlgoznglacx.supabase.co', publishableKey = 'sb_publishable_16fl9qnkXvEB40tTNrY2ew_PpFOMdHK';
+const cloudEnabled = !!(cloudURL && publishableKey);
+const levels = {axe:AXES.length-1,sled:SLEDS.length-1,grow:GROW.length-1,boots:BOOTS.length-1,
+  zone:ZONES.length-1,dog:1,trap:1,harvester:1};
+function restoreGame(data) {
+  for (const [key,base] of Object.entries({...initial,dog:0,trap:0,harvester:0})) {
+    const n=data?.[key];
+    G[key]=Number.isSafeInteger(n) && n>=0 && n<=(levels[key]??Number.MAX_SAFE_INTEGER) ? n : base;
+  }
+  if(Number.isFinite(data?.clock) && data.clock>=0 && data.clock<24) G.clock=data.clock;
+  const trees=items=>Array.isArray(items)?items.filter(t=>typeof t==='string' && Object.hasOwn(PRICE,t)):[];
+  G.timber=trees(data?.timber).slice(0,TRAILER_CAPACITY);
+  G.stash=trees(data?.stash);
+  load=restoreLoad(data?.load);
+}
+function readLocal(key) {
+  try {return JSON.parse(localStorage.getItem(key));} catch {return null;}
+}
+const guest=readLocal(SAVE);
+restoreGame(guest);
+let player='', revision=0, pending=null, sending=false, conflict=false;
+const profileKey=()=>player ? SAVE+':profile:'+player : SAVE;
+function syncStatus(message) {
+  $('syncState').textContent=(player||'Gäst')+' · '+message;
+}
+async function profileRPC(data=null) {
+  const response=await fetch(cloudURL+'/rest/v1/rpc/gran_profile',{
+    method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},
+    body:JSON.stringify({nickname:player,expected:revision,payload:data}),
+    signal:AbortSignal.timeout(9000),keepalive:true
+  });
+  if(!response.ok) throw Error('sync');
+  const row=await response.json();
+  if(!Number.isSafeInteger(row?.version)) throw Error('version');
+  return row;
+}
+function cacheProfile(data,dirty) {
+  try {
+    localStorage.setItem(profileKey(),JSON.stringify(player ? {data,revision,dirty} : data));
+    return true;
+  } catch {return false;}
+}
+async function flushProfile() {
+  if(sending || !pending || conflict) return;
+  sending=true;
+  try {
+    while(pending) {
+      const current=pending;
+      syncStatus('Sparar …');
+      const row=await profileRPC(current);
+      if(row.conflict) {
+        conflict=true;
+        syncStatus('Nyare sparfil på annan enhet. Synk pausad. Ladda om för att välja version.');
+        return;
+      }
+      revision=row.version;
+      if(pending===current) pending=null;
+      cacheProfile(pending||current,!!pending);
+    }
+    syncStatus('Synkat');
+  } catch {
+    syncStatus('Inte synkat · försöker igen');
+    setTimeout(flushProfile,15000);
+  } finally {sending=false;}
+}
+function save() {
+  const data=JSON.parse(JSON.stringify({...G,load}));
+  const remote=!!player && cloudEnabled;
+  const cached=cacheProfile(data,remote);
+  if(!remote) syncStatus(cached?'Sparat på den här enheten':'Kunde inte spara');
+  else {pending=data;flushProfile();}
+}
+addEventListener('online',flushProfile);
+addEventListener('pagehide',()=>{if(st==='play' || st==='shop') save();});
 const quests = [
   ['felled', 'Fäll 10 granar', 10, 200],
   ['deliveries', 'Sälj ett fullt lass i staden', 1, 300],
@@ -2001,6 +2081,10 @@ cv.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = clamp(cam.d
 const DIRS = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', KeyM: 'm', KeyV: 'v', Space: ' ' };
 const keyOf = ev => DIRS[ev.code] || (ev.key || '').toLowerCase();
 document.addEventListener('keydown', ev => {
+  if (ev.target.tagName==='INPUT') {
+    if(ev.key==='Enter') {ev.preventDefault();start();}
+    return;
+  }
   if (ev.target.closest && ev.target.closest('button') && (ev.key === ' ' || ev.key === 'Enter')) return;
   const k = keyOf(ev);
   if (st === 'shop') { if (k === 'escape' || k === 'e') { ev.preventDefault(); closeShop(); } return; }
@@ -2052,7 +2136,52 @@ function toggleMute() {
 }
 $('muteB').addEventListener('click', () => { toggleMute(); grab(); });
 try { if (localStorage.getItem(SAVE + '-mute')) toggleMute(); } catch (e) {}
-function start() { st = 'play'; $('start').hidden = true; grab(); }
+if(cloudEnabled) $('profileInfo').textContent='Använd samma smeknamn på alla enheter. Alla som anger namnet kan läsa och ändra sparfilen. Gästspel sparas bara här.';
+$('player').addEventListener('input',()=>{
+  $('copyLabel').hidden=!guest || !$('player').value.trim();
+  $('go').textContent=$('player').value.trim()?'Spela':guest?'Fortsätt hugga':'Börja hugga';
+});
+async function start() {
+  if($('go').disabled || $('start').hidden) return;
+  const name=$('player').value.trim().normalize('NFC').toLowerCase();
+  if(name && !/^[a-zåäö0-9_-]{1,24}$/.test(name)) {
+    $('profileError').textContent='Använd 1–24 bokstäver (a–ö), siffror, bindestreck eller understreck.';
+    return;
+  }
+  $('go').disabled=$('player').disabled=true;
+  $('profileError').textContent='';
+  player=name;
+  if(player) {
+    const cached=readLocal(profileKey());
+    let data=cached?.data, dirty=!!cached?.dirty;
+    revision=cached?.revision||0;
+    if(cloudEnabled) {
+      try {
+        $('profileError').textContent='Hämtar sparfil …';
+        const row=await profileRPC();
+        if(dirty && row.version!==revision) {
+          if(confirm('Det finns två sparfiler. Vill du ersätta din lokala sparfil med den nyare molnversionen?')) dirty=false;
+          else if(!confirm('Vill du skriva över molnversionen med din lokala sparfil? Avbryt för att lämna båda oförändrade.')) {
+            $('profileError').textContent='Ingen sparfil ändrades.';
+            $('go').disabled=$('player').disabled=false;
+            player='';return;
+          }
+        }
+        revision=row.version;
+        if(!dirty && revision) data=row.data;
+      } catch {
+        $('profileError').textContent='Kunde inte hämta sparfilen. Försök igen eller lämna namnet tomt för gästspel.';
+        $('go').disabled=$('player').disabled=false;
+        player='';return;
+      }
+    }
+    restoreGame(data || ($('copyGuest').checked?guest:null));
+    markTrail();showFences();setAxeColor();updHud();renderShop();refreshLoad();
+    if(!cloudEnabled || dirty || !revision) save();
+    else {cacheProfile(data,false);syncStatus('Synkat');}
+  } else syncStatus('Spelar på den här enheten');
+  st='play'; $('start').hidden=true; grab();
+}
 $('go').addEventListener('click', start);
 
 // ================= boot =================
