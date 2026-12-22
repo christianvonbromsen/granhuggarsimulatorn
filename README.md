@@ -57,7 +57,7 @@ I butiken ser du hur långt du har kommit. Varje belöning betalas ut automatisk
 
 ## Skogsmaskin
 
-Köp den gula **skördaren för 12 000 kr** i butiken. Den står till höger om startplatsen när du köper den och när du laddar om spelet. Gå fram och tryck **E** eller **Skördare** på mobilen.
+Köp den gula **skördaren för 12 000 kr** i butiken. Den står till höger om startplatsen när du köper den. Gå fram och tryck **E** eller **Skördare** på mobilen.
 
 - Kör med **WASD** eller styrspaken. Släpp gasen och stanna inom sju meter från en fullvuxen gran i ett upplåst område.
 - Kranen väljer närmaste gran och fäller, kvistar och lastar den på 2,6 sekunder. Den fortsätter tills flaket är fullt eller alla träd inom räckhåll är skördade.
@@ -65,6 +65,10 @@ Köp den gula **skördaren för 12 000 kr** i butiken. Den står till höger om 
 - Flaket har samma kapacitet som din släde. Varje träd ger en gran och räknas i uppdragen. Yxans bonus gäller bara när du hugger för hand.
 
 ## Surnissen och natten
+
+Vid varje besök har Surnissen 30 % chans att försöka gömma ett parkerat fordon i skogen. Stoppa honom eller kliv på fordonet innan han når fram. Han tar aldrig det du kör och gömmer högst ett fordon åt gången. Traktorns timmersläp följer med.
+
+Öppna **Karta** med **K** för att få en ledtråd om vilken del av skogen du ska leta i. Gömstället ligger i ett upplåst område. När du kommer inom fyra meter syns fordonet på kartan igen. Du behåller fordonet och alla uppgraderingar.
 
 Surnissens nedräkning börjar på tre minuter och pausas på natten. Han dyker bara upp när du är i skogen. Under ett besök på normalt högst nio sekunder försöker han stjäla träd från skogen eller ta upp till två granar åt gången från släden. Han gör högst tre stölder per besök. Lasten är skyddad när du kör ett fordon.
 
@@ -85,13 +89,43 @@ Dagen varar ungefär fem minuter och natten två. Mellan kl. 21.00 och 06.00 kan
 
 ## Fyrhjuling, snöskoter och bil
 
-Den gröna **fyrhjulingen (ATV)** står rakt framför dig vid start och är gratis. Gå fram och tryck **E** eller **ATV** på mobilen. Släden kopplas på automatiskt. Fyrhjulingen når cirka 65 km/h och har bättre grepp i svängarna än snöskotern.
+Kör tvärs över en fälld gran med **fyrhjulingen eller snöskotern** i minst 18 km/h för att hoppa automatiskt. Ju högre fart du har tvärs över stammen, desto högre blir hoppet. Det fungerar även på kvistade stammar. Du kan styra igen när du landar.
 
-Den orange snöskotern står till vänster om startplatsen och är gratis från början. Gå fram till den och tryck **E** eller **Skoter**. Släden kopplas på automatiskt. Skotern tar sig fram mellan träden, svänger snävare än bilen och når cirka 58 km/h. Sänk farten före tvära svängar för att minska sidoglidningen.
+Den gröna **fyrhjulingen (ATV)** står rakt framför dig vid start och är gratis. Gå fram och tryck **E** eller **ATV** på mobilen. Släden kopplas på automatiskt om du inte har parkerat den. Fyrhjulingen når cirka 65 km/h och har bättre grepp i svängarna än snöskotern.
+
+Gasa framåt och håll **Shift** för att stegra. På mobilen håller du inne **Stegra** medan du gasar. Fyrhjulingen svänger mindre på bakhjulen. Släpp knappen eller gasen för att landa mjukt, eller bromsa för att få ner framhjulen snabbare.
+
+Den orange snöskotern står till vänster om startplatsen och är gratis från början. Gå fram till den och tryck **E** eller **Skoter**. Släden kopplas på automatiskt om du inte har parkerat den. Skotern tar sig fram mellan träden, svänger snävare än bilen och når cirka 58 km/h. Sänk farten före tvära svängar för att minska sidoglidningen.
 
 Gasa med **W**, styr med **A/D** och bromsa med **S**. Håll kvar **S** för att backa. Släpp gasen för att sakta ner. Tryck **V** för att se från förarplatsen.
 
-Stanna och kliv av för att hugga och lasta. Fyrhjulingen, skotern, bilen och skördaren delar slädens last. Du kan sälja vid båda marknaderna med alla fordon. När du laddar om sidan står fordonen på sina startplatser igen.
+Stanna och kliv av för att hugga och lasta. Fyrhjulingen, skotern, bilen och skördaren delar slädens last. Du kan sälja vid båda marknaderna med alla fordon. När du uppdaterar sidan i samma flik står parkerade fordon kvar där du lämnade dem.
+
+## Fordonsuppgraderingar
+
+I butiken kan du köpa två nivåer av motor och bromsar för varje fordon. Nivå 1 ger 20 % bättre acceleration och bromskraft än standard. Nivå 2 ger totalt 40 %. Köp nivåerna i ordning. Skördarens uppgraderingar visas när du äger den.
+
+| Fordon | Standard | Nivå 1 | Nivå 2 |
+|---|---:|---:|---:|
+| Fyrhjuling | 65 km/h | 79 km/h för 500 kr | 94 km/h för 1 400 kr |
+| Snöskoter | 58 km/h | 72 km/h för 450 kr | 86 km/h för 1 250 kr |
+| Bil | 68 km/h | 90 km/h för 800 kr | 115 km/h för 2 200 kr |
+| Traktor | 43 km/h | 50 km/h för 650 kr | 58 km/h för 1 600 kr |
+| Skördare | 32 km/h | 40 km/h för 1 000 kr | 47 km/h för 2 500 kr |
+
+## Fordonskarta
+
+Tryck **K** eller välj **Karta** ovanför spelplanen. Den blå punkten visar dig. Numren visar dina fordon, timmersläpet och släden. Motorvägen har en egen avståndsskala längst ned. Välj ett nummer eller ett namn för att visa riktning och avstånd i spelet. Pilen pekar fågelvägen och försvinner när du kommer fram. Du kan också välja **Avsluta vägvisning** på kartan.
+
+## Parkera släden
+
+Stanna på en öppen plats och tryck **L** eller **Koppla loss** ovanför spelplanen. Du kan göra det till fots, på fyrhjulingen eller skotern och i bilen eller skogsmaskinen. Traktorns timmersläp är separat.
+
+Släden står kvar med lasten när du byter fordon eller laddar om fliken. Följ pilen och avståndet i slädrutan. Stanna inom 3 meter till fots eller 4 meter med fordon och tryck **L** eller **Koppla på**. Du behöver ha släden med dig för att lasta, skörda automatiskt eller sälja slädens last.
+
+## Motorvägen
+
+Kör från skogen mot staden och sväng höger vid den gröna skylten **Motorväg**. Vägen har två körfält i varje riktning och avståndsskyltar var 500:e meter. Efter 3 km kan du vända på den stora vändplatsen och köra tillbaka till skogen.
 
 ## Traktor med timmersläp
 
@@ -102,6 +136,8 @@ Den blå traktorn är gratis från början och står till höger om startplatsen
 3. När traktorn når marknaden säljs släpets innehåll. Varje gran behåller sitt försäljningsvärde även om den visas som en stock. Eventuella granar på släden säljs separat.
 
 ## Kontroller
+
+För att sladda med ett fordon, ta fart framåt och håll **F** medan du svänger med **A** eller **D**. På mobilen håller du inne **Sladda** medan du styr. Släpp knappen och räta upp fordonet för att få tillbaka greppet. Traktorn och skogsmaskinen sladdar mindre än de lättare fordonen.
 
 | Dator | Funktion |
 | --- | --- |
@@ -139,11 +175,11 @@ Din profil visas som **Granvän** med ett unikt nummer tills du väljer ett offe
 
 Spelet sparar automatiskt pengar, uppgraderingar, upplåsta områden, statistik, dag och klockslag i webbläsarens `localStorage`, bland annat när du säljer eller handlar.
 
-Lasten och uppdragens framsteg följer med när du laddar om sidan. Träd som ligger kvar på marken och din position sparas inte.
+Lasten och uppdragens framsteg följer med när du laddar om sidan. Träd som ligger kvar på marken och pågående kranlyft sparas inte.
 
 Ange ett smeknamn på startsidan eller lämna fältet tomt för gästspel. Stora och små bokstäver räknas som samma namn. Du kan kopiera din gamla gästsparning till ett nytt namn.
 
-När du uppdaterar sidan i samma flik fortsätter spelet automatiskt med samma profil eller gästspel och försöker återansluta till ditt rum. Välj **Lämna rummet** för att fortsätta ensam eller **Byt spelare** under spelet för att återgå till startsidan. En ny flik börjar på startsidan.
+När du uppdaterar sidan i samma flik fortsätter spelet automatiskt med samma profil eller gästspel och försöker återansluta till ditt rum. Din position, kameravy, släde och eventuellt timmersläp återställs i samma flik. Om du körde ett fordon sitter du kvar i det när sidan laddas om, med hastigheten noll. Positionerna synkas inte mellan enheter. Välj **Lämna rummet** för att fortsätta ensam eller **Byt spelare** under spelet för att återgå till startsidan. En ny flik börjar på startsidan.
 
 **Alla som känner till namnet kan öppna, ändra eller nollställa sparfilen.** Använd ett smeknamn utan personuppgifter. Välj **Börja om från början** i butiken och bekräfta inom fyra sekunder för att nollställa den aktiva profilen.
 
