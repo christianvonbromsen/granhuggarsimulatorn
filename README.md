@@ -101,6 +101,18 @@ Gasa med **W**, styr med **A/D** och bromsa med **S**. Håll kvar **S** för att
 
 Stanna och kliv av för att hugga och lasta. Fyrhjulingen, skotern, bilen och skördaren delar slädens last. Du kan sälja vid båda marknaderna med alla fordon. När du uppdaterar sidan i samma flik står parkerade fordon kvar där du lämnade dem.
 
+## Tomtedräkt
+
+Välj **Ta på tomtedräkten** i butiken för att få röd rock, tomteluva och vitt skägg. Dräkten är gratis och du behöver inte äga tomtesläden. Spelet sparar ditt klädval. Välj **Byt till skogskläder** i butiken när du vill byta tillbaka.
+
+## Tomtens flygande släde
+
+Köp tomtesläden för 15 000 kr i butiken. Fyra renar väntar till vänster om startplatsen. Hitta dem med **K** och kliv på med **E**. Ha den vanliga släden påkopplad om du vill ta med granar.
+
+Håll **mellanslag** för att stiga och **Shift** för att sjunka. På mobilen använder du **Stig** och **Sänk**. Släpp knappen för att hålla höjden. Styr med **W A S D** eller styrspaken. Från 13 meters höjd kan du flyga snabbt över skogen, staden och motorvägen. Maxhöjden är 36 meter.
+
+Landa på öppen mark med plats för renarna. Stanna innan du kliver av. För att sälja granarna behöver du landa vid en marknad.
+
 ## Fordonsuppgraderingar
 
 I butiken kan du köpa två nivåer av motor och bromsar för varje fordon. Nivå 1 ger 20 % bättre acceleration och bromskraft än standard. Nivå 2 ger totalt 40 %. Köp nivåerna i ordning. Skördarens uppgraderingar visas när du äger den.

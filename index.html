@@ -309,6 +309,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
     <div class="over" id="shopOv" hidden>
       <div class="panel" role="dialog" aria-label="Butiken">
         <div class="ph"><h2>Butiken</h2><span class="cash" id="cash"></span><button id="close" type="button">Gå ut</button></div>
+        <div class="stats"><span>🎅 Tomtedräkt · Gratis</span><button type="button" id="outfit">Ta på tomtedräkten</button></div>
         <div class="grid" id="shop"></div>
         <h3>Uppdrag</h3>
         <div id="quests"></div>
@@ -386,6 +387,8 @@ const tuning = {
   tractorKit: ['Traktor',12,14,16,650,1600],
   rigKit: ['Skördare',9,11,13,1000,2500]
 };
+initial.santa=0;
+initial.outfit=0;
 for(const key of Object.keys(tuning))initial[key]=0;
 const TRAILER_CAPACITY = 30;
 const G = { ...initial, dog: 0, trap: 0, stash: [], harvester: 0, timber: [] };
@@ -399,6 +402,8 @@ const cloudURL = 'https://pyaqgyorzrlgoznglacx.supabase.co', publishableKey = 's
 const cloudEnabled = !!(cloudURL && publishableKey);
 const levels = {axe:AXES.length-1,sled:SLEDS.length-1,grow:GROW.length-1,boots:BOOTS.length-1,
   zone:ZONES.length-1,dog:1,trap:1,harvester:1};
+levels.santa=1;
+levels.outfit=1;
 for(const key of Object.keys(tuning))levels[key]=2;
 const topSpeed=key=>tuning[key][1+G[key]];
 const drivePower=key=>1+.2*G[key];
@@ -501,6 +506,8 @@ function chooseSave(local,cloud) {
   row('Skog',ZONES[a.zone].n,ZONES[b.zone].n);
   row('Slädplatser',SLEDS[a.sled].v,SLEDS[b.sled].v);
   for(const [key,[name]] of Object.entries(tuning))row(name+' · fordonsnivå',a[key],b[key]);
+  row('Tomtesläde',a.santa,b.santa);
+  row('Kläder',a.outfit?'Tomtedräkt':'Skogskläder',b.outfit?'Tomtedräkt':'Skogskläder');
   const cargoText=items=>items.length?items.map(t=>NAME[t]).join(', '):'Tom';
   for(const [key,label] of Object.entries({load:'Släde',timber:'Timmersläp',stash:'Gömställe'}))
     row(label,cargoText(a[key]),cargoText(b[key]));
@@ -520,7 +527,8 @@ function chooseSave(local,cloud) {
 function applyCloud(data) {
   const oldZone=G.zone;
   restoreGame(data);lastNight=null;
-  if((vehicle===RIG && !G.harvester) || G.zone<oldZone) {
+  if((vehicle===SANTA && !G.santa) || (vehicle===RIG && !G.harvester) || G.zone<oldZone) {
+    Object.assign(SANTA,SANTA_HOME);
     if(RIG.job){const spot=RIG.job.s;removeTree(spot);newTree(spot,true);RIG.job=null;}
     if(vehicle){vehicle.v=0;vehicle=null;}
     parkedSled=null;
@@ -1089,6 +1097,10 @@ const showFences = () => fences.forEach((f, i) => { f.visible = G.zone < i + 1; 
 const checkTex = canvasTex(32, 32, (g) => { g.fillStyle = '#a51f2b'; g.fillRect(0, 0, 32, 32); g.fillStyle = 'rgba(15,8,8,.55)'; g.fillRect(0, 0, 16, 32); g.fillRect(0, 0, 32, 16); });
 checkTex.wrapS = checkTex.wrapT = T.RepeatWrapping; checkTex.repeat.set(2, 2); checkTex.magFilter = T.NearestFilter;
 const SKIN = mat('#e2ab86');
+const santaRed=mat('#ca1230'),fleece=mat('#fff8e9'),buckleGold=mat('#ffc34a');
+function costumeGroup(parent,name='santaTrim'){
+  const group=new T.Group();group.name=name;parent.add(group);return group;
+}
 function limb(w, h, d, m, x, y, z) { const p = new T.Group(); p.position.set(x, y, z); p.add(mesh(box(w, h, d), m, 0, -h / 2, 0)); return p; }
 
 const PL = (() => {
@@ -1099,12 +1111,35 @@ const PL = (() => {
   const belt = mesh(box(.64, .08, .4), mat('#2b1d12'), 0, .9, 0);
   const head = new T.Group(); head.position.set(0, 1.78, 0);
   head.add(mesh(sph(.21, 14), SKIN, 0, 0, 0));
-  const beard = mesh(sph(.19, 10), mat('#6e4a2f'), 0, -.1, .07); beard.scale.set(1, .85, .75); head.add(beard);
+  const regular=costumeGroup(head,'woodsman');
+  const beard = mesh(sph(.19, 10), mat('#6e4a2f'), 0, -.1, .07); beard.scale.set(1, .85, .75); regular.add(beard);
   head.add(mesh(sph(.05, 8), mat('#c98466'), 0, .0, .215), mesh(sph(.028, 6), mat('#1d1d1d'), -.08, .07, .19), mesh(sph(.028, 6), mat('#1d1d1d'), .08, .07, .19));
-  head.add(mesh(new T.SphereGeometry(.228, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat('#2f5d48'), 0, .05, 0));
-  head.add(mesh(cyl(.235, .235, .08, 14), mat('#244a39'), 0, .07, 0), mesh(sph(.08, 8), mat('#ececec'), 0, .3, 0));
+  regular.add(mesh(new T.SphereGeometry(.228, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat('#2f5d48'), 0, .05, 0));
+  regular.add(mesh(cyl(.235, .235, .08, 14), mat('#244a39'), 0, .07, 0), mesh(sph(.08, 8), mat('#ececec'), 0, .3, 0));
+  const santaHead=costumeGroup(head);
+  const hat=mesh(cyl(.09,.24,.31,14),santaRed,.04,.28,-.02);
+  hat.rotation.z=-.29;
+  const fold=mesh(cone(.115,.33,12),santaRed,.2,.4,-.05);
+  fold.rotation.z=-1.94;
+  santaHead.add(hat,fold,mesh(cyl(.26,.26,.115,16),fleece,0,.134,0),mesh(sph(.105,10),fleece,.35,.33,-.05));
+  for(const side of [-1,1]){
+    santaHead.add(mesh(sph(.117,10),fleece,side*.123,-.115,.126));
+    const moustache=mesh(sph(.081,10),fleece,side*.073,-.055,.231);
+    moustache.scale.set(1.25,.61,.66);moustache.rotation.z=-side*.26;santaHead.add(moustache);
+  }
+  const whiteBeard=mesh(sph(.18,12),fleece,0,-.196,.173);
+  whiteBeard.scale.set(1.03,1.14,.65);santaHead.add(whiteBeard);
+  const trim=costumeGroup(torso);
+  trim.add(mesh(box(.66,.09,.43),fleece,0,.327,0),mesh(box(.66,.09,.43),fleece,0,-.34,0),
+    mesh(box(.075,.52,.025),fleece,0,.03,.194),mesh(box(.66,.116,.43),boots,0,-.208,0),
+    mesh(box(.16,.133,.035),buckleGold,0,-.208,.225),mesh(box(.086,.065,.04),boots,0,-.208,.23));
+  for(const leg of [legL,legR]){
+    leg.children[0].name='trousers';
+    costumeGroup(leg).add(mesh(box(.27,.29,.29),boots,0,-.59,0),mesh(box(.28,.067,.3),fleece,0,-.45,0));
+  }
   const armL = limb(.17, .62, .17, jacket, -.4, 1.52, 0), armR = limb(.17, .62, .17, jacket, .4, 1.52, 0);
   [armL, armR].forEach(a => a.add(mesh(sph(.1, 8), mat('#3a2a1f'), 0, -.66, 0)));
+  for(const arm of [armL,armR])costumeGroup(arm).add(mesh(box(.195,.1,.195),fleece,0,-.56,0));
   // the axe in the right hand
   const axe = new T.Group(); axe.position.set(0, -.66, 0);
   axe.add(mesh(cyl(.035, .04, .95, 6), mat('#8a5a35'), 0, -.32, 0));
@@ -1113,7 +1148,7 @@ const PL = (() => {
   g.add(legL, legR, torso, belt, head, armL, armR);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  return { g, legL, legR, armL, armR, blade, head, torso };
+  return { g, legL, legR, armL, armR, blade, head, torso, jacket, pants };
 })();
 const setAxeColor = () => { PL.blade.material = fpBlade.material = mat(AXES[G.axe].col, { metalness: .6, roughness: .35 }); };
 // the axe you see in your hand in first person
@@ -1181,6 +1216,7 @@ const skoter = (() => {
       mesh(box(.12,.08,1), trim, side*.42,.63,.54));
     const arm = mesh(box(.17,.18,.66), PL.armL.children[0].material, side*.39,.56,.32);
     arm.rotation.x = .34;
+    costumeGroup(arm).add(mesh(box(.19,.2,.1),fleece,0,0,.26));
     rider.add(arm, mesh(sph(.105,8),rubber,side*.4,.43,.63),
       mesh(box(.22,.22,.59),mat('#1f2833'),side*.32,.05,.22),
       mesh(box(.2,.37,.22),mat('#1f2833'),side*.36,-.13,.42),
@@ -1192,6 +1228,57 @@ const skoter = (() => {
   rider.position.set(0,.75,-.38);
   rider.add(torso, head); g.add(rider, bars); scene.add(g);
   return { g, rider, skis, bars };
+})();
+const SANTA_HOME={x:-14,z:15,h:Math.PI/2,air:0,v:0,steer:0};
+const SANTA={...SANTA_HOME};
+const sleigh=(()=>{
+  const g=new T.Group(),bed=new T.Group(),rider=skoter.rider.clone(),team=[];
+  const red=mat('#b6112e'),gold=mat('#ffbd38',{metalness:.35}),fur=mat('#92502f'),cream=mat('#ffe3b4'),dark=mat('#301924');
+  function oval(parent,m,x,y,z,w,h,d){
+    const o=mesh(sph(1,8),m,x,y,z);o.scale.set(w,h,d);parent.add(o);return o;
+  }
+  function rod(parent,m,a,b,r){
+    const delta=b.clone().sub(a),bar=mesh(cyl(r,r,delta.length(),6),m);
+    bar.position.copy(a).lerp(b,.5);bar.quaternion.setFromUnitVectors(V(0,1,0),delta.normalize());parent.add(bar);
+  }
+  g.add(mesh(box(1.75,.24,3),red,0,.51,0),mesh(box(1.7,1.05,.17),red,0,1,-1.43),
+    mesh(box(1.84,.12,.24),gold,0,1.55,-1.43),mesh(box(1.6,.38,.7),red,0,.8,.42));
+  rider.position.set(0,1,.43);bed.position.set(0,0,-.7);g.add(rider,bed);
+  for(const side of [-1,1]){
+    const x=side*.82;
+    g.add(mesh(box(.13,.64,3),red,x,.91,0),mesh(box(.17,.09,3),gold,x,1.25,0),
+      mesh(box(.14,.11,3.35),gold,x,.09,-.08));
+    for(const z of [-1,.95])g.add(mesh(box(.12,.42,.13),gold,x,.3,z));
+    const curl=mesh(new T.TorusGeometry(.36,.07,6,16,Math.PI*1.5),gold,x,.45,1.6);
+    curl.rotation.order='YXZ';curl.rotation.y=-Math.PI/2;curl.rotation.z=-Math.PI/2;g.add(curl);
+    for(const z of [-1,-.4,.2,.8])g.add(mesh(new T.OctahedronGeometry(.15),gold,x*1.09,.92,z));
+    rod(g,dark,V(x,1.22,1.4),V(side*1.12,1.05,5.65),.027);
+    for(const z of [3.05,5.4]){
+      const deer=new T.Group(),legs=[];deer.position.set(side*.76,0,z);g.add(deer);
+      oval(deer,fur,0,.91,0,.33,.41,.76);
+      oval(deer,cream,0,1,-.7,.15,.16,.17);
+      oval(deer,fur,0,1.28,.49,.25,.5,.24).rotation.x=.4;
+      oval(deer,fur,0,1.72,.69,.27,.29,.36);
+      oval(deer,cream,0,1.63,.98,.2,.15,.2);
+      oval(deer,glow('#ff273a'),0,1.68,1.15,.095,.09,.09);
+      oval(deer,red,0,1.34,.52,.275,.1,.27);
+      oval(deer,gold,0,1.25,.79,.085,.1,.085);
+      for(const s of [-1,1]){
+        oval(deer,dark,s*.205,1.78,.9,.047,.06,.05);
+        oval(deer,fur,s*.29,1.87,.56,.09,.18,.07).rotation.z=-s*.9;
+        rod(deer,cream,V(s*.12,1.91,.6),V(s*.38,2.4,.46),.046);
+        rod(deer,cream,V(s*.24,2.13,.53),V(s*.5,2.25,.66),.038);
+        rod(deer,cream,V(s*.29,2.22,.51),V(s*.21,2.44,.55),.035);
+        for(const end of [-1,1]){
+          const leg=new T.Group();leg.position.set(s*.19,.77,end*.43);
+          leg.add(mesh(cyl(.085,.055,.65,6),fur,0,-.32,0),mesh(box(.14,.14,.19),dark,0,-.69,.02));
+          deer.add(leg);legs.push({leg,phase:end*s});
+        }
+      }
+      team.push({deer,legs});
+    }
+  }
+  scene.add(g);return {g,rider,bed,team};
 })();
 const ATV_HOME = { x:2, z:11, h:Math.PI };
 const ATV = { ...ATV_HOME, v:0, steer:0, slip:0, spin:0, lift:0, liftRate:0, air:0, vy:0 };
@@ -1386,7 +1473,7 @@ const car = (() => {
   });
   const bed = new T.Group(); bed.position.set(0, 1, -1.3); g.add(bed);
   const beam = new T.SpotLight('#fff1c4', 0, 40, .5, .5, 1.5); beam.position.set(0, 1.1, 2.4); beam.target.position.set(0, 0, 14); g.add(beam, beam.target);
-  const driver = mesh(sph(.2, 10), SKIN, -.4, 1.75, .5); driver.add(mesh(new T.SphereGeometry(.215, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#2f5d48'), 0, .04, 0)); driver.visible = false; g.add(driver);
+  const driver=PL.head.clone();driver.position.set(-.4,1.75,.5);driver.visible=false;g.add(driver);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
   // dashboard and steering wheel in front of the driver
@@ -1567,7 +1654,7 @@ function parkedDistance(v, x, z) {
   const across = dx*Math.cos(v.h) - dz*Math.sin(v.h);
   return Math.hypot(across, Math.max(0, Math.abs(along)-half)) - (v===ATV ? .86 : v===SKI ? .6 : 1.15);
 }
-const fleet = () => G.harvester ? [SKI,ATV,CAR,TRACTOR,RIG] : [SKI,ATV,CAR,TRACTOR];
+const fleet = () => [SKI,ATV,CAR,TRACTOR,...(G.harvester?[RIG]:[]),...(G.santa?[SANTA]:[])];
 function tryMove(o, dx, dz, r) { // slides along obstacles; returns true when something was in the way
   const others = o === P ? [] : fleet().filter(v=>v!==o);
   if(o!==P && o!==TRACTOR) others.push(trailer);
@@ -1605,6 +1692,7 @@ function nearestLying(maxD) {
 }
 let lastHit = null;
 function chop() {
+  if(vehicle===SANTA)return;
   if (st !== 'play' || P.cd > 0) return;
   if (vehicle===RIG) {
     RIG.auto=!RIG.auto; P.cd=.25;
@@ -1674,6 +1762,7 @@ function refreshLoad() {
   tractor.logs.count=G.timber.length;
   stackLoad(sledLoad, 3, 1.5, .55);
   stackLoad(car.bed, 5, 2.2, .25);
+  if(G.santa)stackLoad(sleigh.bed,5,1.35,.8);
   if (G.harvester) stackLoad(rig.bed,5,2,.19);
 }
 
@@ -1706,6 +1795,7 @@ function nearbyVehicle() {
 }
 function toggleVehicle() {
   if (st !== 'play') return;
+  if(vehicle===SANTA && SANTA.air){say('Landa först');return;}
   if (vehicle) {
     const v = vehicle;
     if (RIG.job) { say('Vänta tills kranen är klar'); return; }
@@ -1742,6 +1832,7 @@ function releaseDrift(){
   $('tDrift').classList.remove('active');
 }
 function toggleSled(){
+  if(vehicle===SANTA && SANTA.air)return;
   if(st!=='play' || vehicle===TRACTOR)return;
   if(RIG.job || vehicle && (Math.abs(vehicle.v)>.5 || vehicle.air)){
     say('Stanna först och vänta tills eventuell skörd är klar');return;
@@ -1768,6 +1859,7 @@ function updateVehicleView(){
   releaseDrift();
   driftAngle=0;
   $('tDrift').hidden=!vehicle;
+  $('tDrift').textContent=vehicle===SANTA?'Sänk':'Sladda';
   if(vehicle!==ATV){ATV.lift=ATV.liftRate=0;liftPointer=null;}
   for(const v of [SKI,ATV]) if(vehicle!==v) v.air=v.vy=0;
   sled.visible = !!parkedSled || !vehicle || towsSled(vehicle);
@@ -1779,7 +1871,7 @@ function updateVehicleView(){
 }
 
 // Travel is local to this tab, independent of the shared cloud profile.
-const sessionVehicles={car:CAR,ski:SKI,atv:ATV,tractor:TRACTOR,rig:RIG};
+const sessionVehicles={car:CAR,ski:SKI,atv:ATV,tractor:TRACTOR,rig:RIG,santa:SANTA};
 let tracked=null, missingVehicle=null;
 const rideNames=new Map([[CAR,'Bil'],[ATV,'Fyrhjuling'],[SKI,'Snöskoter'],[TRACTOR,'Traktor'],[RIG,'Skördare']]);
 function missingClue(){
@@ -1792,6 +1884,7 @@ function mapTargets(){
     ['Timmersläp',trailer]
   ];
   if(G.harvester)targets.push(['Skördare',RIG]);
+  if(G.santa)targets.push(['Tomtesläde',SANTA]);
   const onBed=!parkedSled && vehicle && !towsSled(vehicle);
   targets.push(['Släde',onBed?P:{x:P.sx,z:P.sz},parkedSled?'Parkerad':onBed?'Med dig':'Kopplad']);
   return targets.filter(([,p])=>p!==missingVehicle && !(missingVehicle===TRACTOR && p===trailer));
@@ -1858,11 +1951,11 @@ function sessionLocation(){
   let riding=null;
   for(const [key,v] of Object.entries(sessionVehicles)){
     if(v===vehicle)riding=key;
-    if(v!==RIG || G.harvester)parked[key]=pose(v);
+    if(fleet().includes(v))parked[key]=pose(v);
   }
   const {yaw,pitch,dist,fp}=cam;
   return {person:pose(P),sx:P.sx,sz:P.sz,riding,parked,trailer:pose(trailer),
-    missing:Object.keys(sessionVehicles).find(key=>sessionVehicles[key]===missingVehicle),
+    flight:SANTA.air,missing:Object.keys(sessionVehicles).find(key=>sessionVehicles[key]===missingVehicle),
     parkedSled,auto:RIG.auto,camera:{yaw,pitch,dist,fp}};
 }
 function restoreLocation(loc){
@@ -1874,7 +1967,12 @@ function restoreLocation(loc){
   const place=(target,{x,z,h})=>Object.assign(target,{x,z,h});
   for(const [key,v] of Object.entries(sessionVehicles)){
     const p=loc.parked[key];
-    if(!valid(p) || (v===RIG && !G.harvester))continue;
+    if(!fleet().includes(v))continue;
+    if(v===SANTA && loc.riding===key && Number.isFinite(loc.flight) && loc.flight>0 &&
+       p && [p.x,p.z,p.h].every(Number.isFinite) && flyable(p.x,p.z)){
+      place(v,p);vehicle=v;v.air=clamp(loc.flight,0,36);continue;
+    }
+    if(!valid(p))continue;
     if(v===TRACTOR){
       const t=loc.trailer;
       if(!valid(t) || Math.hypot(p.x-HITCH*Math.sin(p.h)-t.x-DRAWBAR*Math.sin(t.h),
@@ -2003,7 +2101,7 @@ const clock = t => { const c = Math.ceil(t); return `${Math.floor(c / 60)}:${Str
 function goAway(msg) { N.state = 'leave'; N.lt = 0; N.goal = null; if (msg) float(V(N.x, 2.4, N.z), msg, '#c9a0ff'); }
 const inForest = (x, z) => x > -FOREST_X - 2 && x < FOREST_X + 2 && z < 26;
 function canHideRide(v){
-  return v && !missingVehicle && v!==vehicle && !v.job && !v.v && fleet().includes(v) &&
+  return v && v!==SANTA && !missingVehicle && v!==vehicle && !v.job && !v.v && fleet().includes(v) &&
     inForest(v.x,v.z) && Math.hypot(P.x-v.x,P.z-v.z)>4;
 }
 function hideRide(v){
@@ -2172,6 +2270,7 @@ const vehicleShop=Object.entries(tuning).map(([id,[name,base,first,second,c1,c2]
 });
 const available=it=>it.id!=='rigKit'||G.harvester;
 const SHOP = [
+  {id:'santa',t:'Tomtens flygande släde',list:[{},{c:15000}],now:l=>l.c?'Din tomtesläde finns på kartan':'Fyra renar och en magisk släde',next:()=>'Flyg med granarna · hämta släden till vänster om startplatsen'},
   { id: 'harvester', t: 'Skördare', list: [{},{c:12000}], now: l => l.c ? 'Du äger skördaren · se fordonskartan' : 'Ingen skogsmaskin', next: () => 'Fäller, kvistar och lastar inom 7 m när du stannar' },
   ...vehicleShop,
   { id: 'trap', t: 'Nissefälla', list: [{},{c:750}], now: l => l.c ? 'Fångar nissen i 3 sekunder' : 'Ingen fälla', next: () => 'Fångar nissen vid lastad släde en gång per besök' },
@@ -2183,7 +2282,27 @@ const SHOP = [
   { id: 'zone', t: 'Skogsmark', list: ZONES, now: l => `Du har tillgång till ${l.n}`, next: l => `Lås upp ${l.n}` + (l.minZ === FOREST_END ? ' med isgranar värda ' + kr(PRICE.is) : '') }
 ];
 const canBuy = () => SHOP.filter(available).some(it => { const nx = it.list[G[it.id] + 1]; return nx && G.money >= nx.c; });
+function dress(root,festive){
+  root.traverse(o=>{
+    if(o.name==='woodsman')o.visible=!festive;
+    if(o.name==='santaTrim')o.visible=festive;
+    if(o.name==='trousers')o.material=festive?santaRed:PL.pants;
+    if(o.material===PL.jacket || o.name==='jacket'){
+      o.name='jacket';o.material=festive?santaRed:PL.jacket;
+    }
+  });
+}
+function updateOutfit(){
+  const festive=G.outfit===1;
+  for(const model of [PL.g,skoter.rider,quad.rider,sleigh.rider,tractor.driver,tractor.coat,rig.driver,car.driver])dress(model,festive);
+  $('outfit').textContent=festive?'Byt till skogskläder':'Ta på tomtedräkten';
+}
+$('outfit').onclick=()=>{
+  if(st!=='shop')return;
+  G.outfit=G.outfit?0:1;updateOutfit();save();snd('door');
+};
 function renderShop() {
+  updateOutfit();
   $('quests').innerHTML = quests.map(([key, title, goal, reward]) =>
     `<div class="stats"><span>${title} · ${Math.min(G[key], goal)}/${goal}</span><b>${G[key] >= goal ? '✓ Klart' : '+' + kr(reward)}</b></div>`
   ).join('');
@@ -2203,6 +2322,7 @@ $('shop').addEventListener('click', ev => {
   G.money -= nx.c; G[it.id]++;
   if (it.id === 'zone') { showFences(); float(V(2, 3, ZONES[G.zone - 1].minZ), ZONES[G.zone].n + ' är upplåst!', '#f2c14e'); }
   if (it.id === 'axe') setAxeColor();
+  if(it.id==='santa')refreshLoad();
   snd('buy'); save(); updHud(); renderShop();
   const again = $('shop').querySelector(`[data-buy="${it.id}"]`); if (again && !again.disabled) again.focus(); else $('close').focus();
 });
@@ -2221,6 +2341,7 @@ $('reset').addEventListener('click', () => {
   Object.assign(SKI, SKI_HOME, { v: 0, steer: 0, slip: 0 });
   Object.assign(ATV, ATV_HOME, { v:0, steer:0, slip:0, spin:0 });
   Object.assign(CAR, CAR_HOME, { v: 0, steer: 0 });
+  Object.assign(SANTA,SANTA_HOME);
   save(); updHud(); renderShop(); refreshLoad(); showFences(); setAxeColor();
 });
 function openShop() { st = 'shop'; keys.clear(); renderShop(); $('shopOv').hidden = false; $('close').focus(); snd('buy'); }
@@ -2333,10 +2454,13 @@ function update(dt, time) {
     else if (vehicle === RIG) driveHarvester(dt);
     else if (towsSled(vehicle)) driveTowVehicle(vehicle,dt);
     else if (vehicle === CAR) driveCar(dt);
+    else if (vehicle===SANTA)flySleigh(dt);
     else walk(dt);
     if (!vehicle && load.length && parkedDistance(trailer,P.x,P.z)<1.15) fillTrailer();
-    if (cargo().length && Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < 3.4) sell(1, MARKET);
-    if (cargo().length && Math.hypot(P.x - TOWN.x, P.z - TOWN.z) < (vehicle ? 6 : 3.4)) sell(2, TOWN);
+    if(vehicle!==SANTA || !SANTA.air){
+      if (cargo().length && Math.hypot(P.x - MARKET.x, P.z - MARKET.z) < 3.4) sell(1, MARKET);
+      if (cargo().length && Math.hypot(P.x - TOWN.x, P.z - TOWN.z) < (vehicle ? 6 : 3.4)) sell(2, TOWN);
+    }
     const atDoor = !vehicle && Math.hypot(P.x - DOOR.x, P.z - DOOR.z) < 1.3;
     if (atDoor && !P.atDoor) openShop();
     P.atDoor = atDoor;
@@ -2613,6 +2737,46 @@ function animateTractor(){
     w.spin.rotation.x=(w.towed?trailer.travel:TRACTOR.travel)/w.r;
   }
 }
+function flyable(x,z){
+  return walkable(x,z) || (x>=20 && x<=128 && z>=-14 && z<=24) ||
+    (Math.abs(x-motorwayX)<=20 && z>=14 && z<=motorwayEnd);
+}
+function clearLanding(x,z,h){
+  const parked=fleet().filter(o=>o!==SANTA).concat(trailer);
+  for(const d of [-1,0,1,3,5,6]){
+    const a=x+d*Math.sin(h),b=z+d*Math.cos(h);
+    if(!walkable(a,b)||solid(a,b,1.15)||parked.some(o=>parkedDistance(o,a,b)<1.15))return false;
+  }
+  return true;
+}
+let glitterTime=0;
+function flySleigh(dt){
+  const s=SANTA,[mx,my]=input();
+  const up=keys.has(' ') || liftPointer!==null,down=keys.has('shift') || driftPointer!==null;
+  s.blocked=false;
+  if(up)s.air=Math.min(36,s.air+dt*10);
+  else if(down && s.air>0){
+    if(s.air>14 || clearLanding(s.x,s.z,s.h))s.air=Math.max(0,s.air-dt*9);
+    else s.blocked=true;
+  }
+  if(s.air>35.9999)s.air=36;
+  if(s.air<.0001)s.air=0;
+  const high=s.air>=13;
+  const target=my*(my<0?6:high?32:5);
+  s.v+=clamp(target-s.v,-22*dt,16*dt);
+  if(!high)s.v=clamp(s.v,-5,5);
+  const h=s.h-mx*dt*1.65;
+  if(high || clearLanding(s.x,s.z,h))s.h=h;
+  const x=s.x+Math.sin(s.h)*s.v*dt,z=s.z+Math.cos(s.h)*s.v*dt;
+  if(high?flyable(x,z):clearLanding(x,z,s.h)){s.x=x;s.z=z;}
+  else s.v=0;
+  P.x=s.x;P.z=s.z;P.h=s.h;
+  if(s.air && (glitterTime-=dt)<=0){
+    glitterTime=.035;
+    for(const side of [-.8,.8])burst(V(s.x-1.6*Math.sin(s.h)+side*Math.cos(s.h),s.air+.5,
+      s.z-1.6*Math.cos(s.h)-side*Math.sin(s.h)),3,'coin',.5,1.8);
+  }
+}
 function driveCar(dt) {
   const [mx, my] = input();
   const acc = my > 0 ? (CAR.v < 0 ? 18 : 11) : my < 0 ? (CAR.v > 0 ? -18 : -9) : 0;
@@ -2638,6 +2802,19 @@ function driveCar(dt) {
 
 // ================= drawing =================
 function animate(time) {
+  sleigh.g.visible=!!G.santa;
+  if(G.santa){
+    const s=SANTA;
+    sleigh.g.position.set(s.x,s.air,s.z);sleigh.g.rotation.y=s.h;
+    sleigh.rider.visible=vehicle===s && !cam.fp;
+    sleigh.bed.visible=vehicle===s && !parkedSled;
+    const stride=s.air?1:Math.min(1,Math.abs(s.v)/4);
+    sleigh.team.forEach(({deer,legs},i)=>{
+      const t=time*9+i*1.6;
+      deer.position.y=s.air?.18+.1*Math.sin(t):0;
+      for(const {leg,phase} of legs)leg.rotation.x=stride*phase*Math.sin(t)*.67;
+    });
+  }
   animateTractor();
   PL.g.position.set(P.x, P.moving ? Math.abs(Math.cos(P.ph)) * .05 : 0, P.z); PL.g.rotation.y = P.h;
   const a = P.moving ? Math.sin(P.ph) * .7 : 0;
@@ -2690,7 +2867,8 @@ function animate(time) {
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (cam.fp) { // first person: eyes in the lumberjack's head, or in the driver's seat
     const lp = .38 - cam.pitch + (vehicle===ATV ? ATV.lift*.32 : 0), dir = V(-Math.sin(cam.yaw) * Math.cos(lp), Math.sin(lp), -Math.cos(cam.yaw) * Math.cos(lp));
-    if (vehicle===TRACTOR) camera.position.set(P.x-Math.sin(P.h)*.6,2.59,P.z-Math.cos(P.h)*.6);
+    if(vehicle===SANTA) camera.position.set(P.x+Math.sin(P.h)*.65,SANTA.air+2.18,P.z+Math.cos(P.h)*.65);
+    else if (vehicle===TRACTOR) camera.position.set(P.x-Math.sin(P.h)*.6,2.59,P.z-Math.cos(P.h)*.6);
     else if (vehicle === RIG) camera.position.set(P.x+Math.sin(P.h)*1.44,2.62,P.z+Math.cos(P.h)*1.44);
     else if (vehicle===ATV) camera.position.copy(quad.body.localToWorld(V(0,1.94,-.23)));
     else if (vehicle===SKI) camera.position.set(P.x - Math.sin(P.h)*.23,1.78+SKI.air,P.z - Math.cos(P.h)*.23);
@@ -2703,6 +2881,7 @@ function animate(time) {
   } else {
     const dist = vehicle ? Math.max(cam.dist, vehicle===TRACTOR ? 16 : vehicle===RIG ? 14 : towsSled(vehicle) ? 8 : 11) : cam.dist;
     const tgt = V(P.x, vehicle===RIG ? 2 : vehicle ? 1.6 : 1.4, P.z);
+    if(vehicle===SANTA)tgt.add(V(1.7*Math.sin(P.h),SANTA.air,1.7*Math.cos(P.h)));
     if(towsSled(vehicle))tgt.y+=vehicle.air*.4;
     if(vehicle===TRACTOR) tgt.lerp(V(trailer.x,1.6,trailer.z),.38);
     camera.position.set(tgt.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist, tgt.y + Math.sin(cam.pitch) * dist, tgt.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist);
@@ -2766,7 +2945,7 @@ function overlays(dt) {
     play && G.stash.length>0 && Math.hypot(P.x-hideout.x,P.z-hideout.z)<18);
   const touch = $('stage').classList.contains('coarse');
   const near = vehicle || nearbyVehicle();
-  const button = vehicle ? 'Kliv av' : near===TRACTOR ? 'Traktor' : near===ATV ? 'ATV' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
+  const button = vehicle ? 'Kliv av' : near===SANTA ? 'Tomtesläde' : near===TRACTOR ? 'Traktor' : near===ATV ? 'ATV' : near===RIG ? 'Skördare' : near === SKI ? 'Skoter' : 'Bil';
   if(parkedSled && vehicle!==TRACTOR){
     const dx=P.sx-P.x,dz=P.sz-P.z,d=Math.hypot(dx,dz);
     const angle=Math.atan2(dx,-dz)+cam.yaw;
@@ -2774,12 +2953,15 @@ function overlays(dt) {
     const label=d<=(vehicle?4:3)?'Koppla på':'Släde '+arrow+' '+Math.round(d)+' m';
     if($('l').firstChild.nodeValue!==label)$('l').firstChild.nodeValue=label;
   }
-  const action = vehicle===ATV ? 'Stegra' : vehicle===RIG ? (RIG.auto ? 'Pausa' : 'Skörda') : 'Hugg';
+  const action = vehicle===SANTA?'Stig':vehicle===ATV ? 'Stegra' : vehicle===RIG ? (RIG.auto ? 'Pausa' : 'Skörda') : 'Hugg';
   if ($('tChop').textContent!==action) $('tChop').textContent=action;
   if ($('tE').textContent !== button) $('tE').textContent = button;
   let h = '';
   if (play) {
     if (!document.hasFocus() && !$('stage').classList.contains('coarse')) h = 'Klicka i spelet för att styra med W A S D';
+    else if(vehicle===SANTA)h=SANTA.blocked?'Hitta öppen mark · stig och flytta släden':
+      Math.ceil(SANTA.air)+' m · '+(touch?'Stig / Sänk':'Mellanslag upp · Shift ner')+(SANTA.air?'':' · E kliv av');
+    else if(near===SANTA)h=touch?'Tryck på Tomtesläde':'E · Flyg med tomtesläden';
     else if(vehicle && Math.abs(driftAngle)>.2) h='Sladd!';
     else if (vehicle===RIG) {
       const control=touch ? action : 'Mellanslag';
@@ -2924,7 +3106,7 @@ jEl.addEventListener('pointermove', ev => { if (ev.pointerId === joy.id) joyMove
 const joyEnd = ev => { if (ev.pointerId !== joy.id) return; joy.on = false; joy.x = joy.y = 0; joy.id = null; knob.style.transform = ''; };
 jEl.addEventListener('pointerup', joyEnd); jEl.addEventListener('pointercancel', joyEnd);
 $('tChop').addEventListener('pointerdown',ev=>{
-  if(vehicle!==ATV || liftPointer!==null)return;
+  if((vehicle!==ATV && vehicle!==SANTA) || liftPointer!==null)return;
   ev.preventDefault();liftPointer=ev.pointerId;
   $('tChop').setPointerCapture(ev.pointerId);
 });
@@ -3016,7 +3198,7 @@ $('switchPlayer').onclick=()=>{
 // Multiplayer: a database lease reserves a seat. Only transient poses use Realtime.
 let room=null;
 const seatColors=['','#ffcd57','#79e7ff','#ff9eae','#8cf2ad'];
-const rides=[null,SKI,ATV,CAR,TRACTOR,RIG];
+const rides=[null,SKI,ATV,CAR,TRACTOR,RIG,SANTA];
 const roomName=()=>G.publicName && G.publicName.toLowerCase()!==player ? G.publicName : 'Granvän';
 async function reserve(r,leaving=false){
   const res=await fetch(cloudURL+'/rest/v1/rpc/gran_room',{
@@ -3096,12 +3278,12 @@ function publishPose(r){
   const now=performance.now();
   if(!r.ready || now>r.deadline || r.socket.bufferedAmount>4096)return;
   const round=n=>Math.round(n*100)/100;
-  const data={seat:r.seat,id:r.id,name:roomName(),x:round(P.x),z:round(P.z),
+  const data={seat:r.seat,id:r.id,name:roomName(),outfit:G.outfit,x:round(P.x),z:round(P.z),
     h:round(vehicle?vehicle.h:P.h),ride:rides.indexOf(vehicle),swing:r.swing,
     moving:!vehicle && P.moving && st==='play' && !$('fleetMap').open && !$('roomDialog').open && !$('ranks').open};
   if(vehicle===TRACTOR)data.tow=[round(trailer.x),round(trailer.z),round(trailer.h),G.timber.length];
   if(vehicle===ATV)data.lift=round(ATV.lift);
-  if(towsSled(vehicle))data.air=round(vehicle.air);
+  if(towsSled(vehicle)||vehicle===SANTA)data.air=round(vehicle.air);
   const packet=JSON.stringify(data);
   if(packet===r.last && now-r.sent<3000)return;
   r.last=packet;r.sent=now;
@@ -3244,10 +3426,10 @@ addEventListener('pageshow',ev=>{
 function peerModel(p){
   const {ride,seat}=p.data;
   p.group.clear();p.ride=ride;
-  const source=[PL,skoter,quad,car,tractor,rig][ride];
+  const source=[PL,skoter,quad,car,tractor,rig,sleigh][ride];
   const copies=new Map();
   function copy(obj){
-    if(obj.isLight || obj.isCamera || obj===car.bed || obj===rig.bed ||
+    if(obj.isLight || obj.isCamera || obj===car.bed || obj===rig.bed || obj===sleigh.bed ||
       obj.material?.map?.isRenderTargetTexture || car.mirrors.some(m=>m.rt.texture===obj.material?.map))return null;
     const c=obj.isInstancedMesh ? new T.InstancedMesh(obj.geometry,obj.material,obj.instanceMatrix.count) : obj.clone(false);
     if(obj.isInstancedMesh){c.copy(obj,false);c.instanceMatrix=obj.instanceMatrix;}
@@ -3257,13 +3439,15 @@ function peerModel(p){
     return c;
   }
   const model=copy(source.g);
+  p.festive=p.data.outfit===1;
+  dress(model,p.festive);
   model.position.set(0,0,0);model.rotation.set(0,0,0);model.visible=true;
   p.group.add(model);
   if(ride===2){p.axle=copies.get(quad.axle);p.axle.rotation.x=0;}
   for(const node of [source.rider,source.driver,source.coat])if(node)copies.get(node).visible=true;
   if(!ride){
     p.limbs=[PL.legL,PL.legR,PL.armL,PL.armR].map(node=>copies.get(node));
-    const jacket=mat(seatColors[seat]);
+    const jacket=p.festive?santaRed:mat(seatColors[seat]);
     copies.get(PL.torso).material=jacket;
     for(const limb of p.limbs.slice(2))limb.children[0].material=jacket;
   }
@@ -3277,7 +3461,7 @@ function drawPeers(dt){
   const mix=1-Math.exp(-dt*13);
   for(const [seat,p] of room.peers){
     const d=p.data,g=p.group;
-    if(p.ride!==d.ride)peerModel(p);
+    if(p.ride!==d.ride || p.festive!==(d.outfit===1))peerModel(p);
     const turn=d.h-g.rotation.y;
     g.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*mix;
     g.position.x=lerp(g.position.x,d.x,mix);g.position.z=lerp(g.position.z,d.z,mix);
@@ -3289,7 +3473,7 @@ function drawPeers(dt){
       b.rotation.x=-.25+step*.5-2.7*Math.sin(Math.PI*p.swing);
       g.position.y=d.moving ? .05*Math.abs(Math.cos(p.phase)) : 0;
     }else{
-      const air=towsSled(rides[d.ride]) && Number.isFinite(d.air) ? clamp(d.air,0,1.7) : 0;
+      const air=Number.isFinite(d.air)?clamp(d.air,0,d.ride===6?36:towsSled(rides[d.ride])?1.7:0):0;
       g.position.y=lerp(g.position.y,air,mix);
       if(d.ride===2){
         const lift=Number.isFinite(d.lift)?clamp(d.lift,0,maxLift):0;
@@ -3304,7 +3488,7 @@ function drawPeers(dt){
     const dist=Math.hypot(P.x-g.position.x,P.z-g.position.z);
     g.visible=dist>(d.ride?1.7:.6);
     const tag=anchor('peer'+seat,'bub peerTag',d.name+' · '+seat,
-      V(g.position.x,[2.55,2.7,2.85,3,3.8,4.9][d.ride]+(dist<.6?seat*.6:0),g.position.z),dist<55);
+      V(g.position.x,g.position.y+[2.55,2.7,2.85,3,3.8,4.9,3.4][d.ride]+(dist<.6?seat*.6:0),g.position.z),dist<55);
     tag.style.color=seatColors[seat];
   }
 }
