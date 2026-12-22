@@ -161,6 +161,8 @@ På **mobil och surfplatta** styr du med spaken till vänster. Dra på skärmen 
 
 Ni ser varandras rörelser, yxhugg och fordon. Spelarna visas med sitt offentliga namn från topplistan eller som Granvän, plus sitt platsnummer. Andra spelare och deras fordon hindrar inte din väg. Varje spelare har egna träd, uppgraderingar, transporter, pengar, dag och natt samt en egen Surnisse. Ni kan inte dela last eller fälla ett träd gemensamt.
 
+Efter en lyckad anslutning sparas den senaste rumskoden per spelnamn i webbläsaren. Välj **Senaste rum** och sedan **Anslut** för att använda koden igen. **Glöm kod** tar bort förslaget. Gäster i samma webbläsare delar förslag.
+
 Spelet kräver internet för multiplayer. Om en spelare tappar kontakten kan det ta upp till 50 sekunder innan platsen blir ledig. Rummet är avsett för vänner. Rumskoden ersätter inte inloggning.
 
 ## Topplista

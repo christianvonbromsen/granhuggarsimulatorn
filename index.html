@@ -240,6 +240,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 24px;font-size:14px;opacity
   <p>Upp till fyra spelare kan se varandra gå, hugga och köra. Var och en har egna granar, pengar och fordon. Använd olika spelarnamn eller spela som gäster.</p>
   <div id="roomSetup">
     <button id="newRoom">Skapa rum</button>
+    <p id="recentRoom" hidden>
+      <button type="button" id="useRoom"></button>
+      <button type="button" id="forgetRoom">Glöm kod</button>
+    </p>
     <p>Har du redan en kod? Ange samma sex tecken som dina vänner.</p>
     <form class="roomLine" id="roomForm"><input id="roomCode" aria-label="Rumskod" placeholder="RUMSKOD" autocomplete="off" maxlength="6" required><button id="joinRoom">Anslut</button></form>
   </div>
@@ -3022,10 +3026,27 @@ async function reserve(r,leaving=false){
   if(!res.ok)throw Error('room');
   return res.json();
 }
+const recentRoomKey=()=>profileKey()+':lastRoom';
+function showRecentRoom(){
+  let code='';
+  try{code=localStorage.getItem(recentRoomKey())||'';}catch{}
+  $('recentRoom').hidden=!/^[A-Z0-9]{6}$/.test(code);
+  $('useRoom').textContent='Senaste rum · '+code;
+  $('useRoom').onclick=()=>{
+    $('roomCode').value=code;
+    $('joinRoom').focus();
+  };
+  $('forgetRoom').onclick=()=>{
+    try{localStorage.removeItem(recentRoomKey());}catch{}
+    if($('roomCode').value===code)$('roomCode').value='';
+    showRecentRoom();
+  };
+}
 function roomUI(message=''){
   const r=room;
   $('closeRoom').textContent=r?.ready?'Till skogen':'Stäng';
   $('roomSetup').hidden=!!r;
+  if(!r)showRecentRoom();
   $('roomLive').hidden=!r;
   $('friends').classList.toggle('connected',!!r?.ready);
   $('friends').textContent=r ? (r.ready ? r.code+' · '+(1+r.peers.size)+'/4' : 'Ansluter …') : 'Spela ihop';
@@ -3120,6 +3141,7 @@ function connectRoom(r){
     if(m.event==='phx_reply'&&m.ref==='1'){
       if(m.payload.status!=='ok'){ws.close();return;}
       clearTimeout(r.timeout);r.ready=true;r.last='';r.failures=0;
+      try{localStorage.setItem(recentRoomKey(),r.code);}catch{}
       if(!r.entered && !vehicle && P.x===2 && P.z===16){
         const offset=[0,0,-2,2,-4][r.seat];
         P.x+=offset;if(!parkedSled)P.sx+=offset;
